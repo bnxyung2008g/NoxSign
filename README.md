@@ -3,6 +3,7 @@
 > **IPA SIGNER · ON-DEVICE** — firma, instala y gestiona tus IPAs sin salir del iPhone.
 
 ![CI](https://github.com/bnxyung2008g/NoxSign/actions/workflows/ci.yml/badge.svg)
+![CodeQL](https://github.com/bnxyung2008g/NoxSign/actions/workflows/codeql.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/iOS-SwiftUI-0D96F6?logo=swift&logoColor=white)
 
