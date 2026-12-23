@@ -144,12 +144,12 @@ def test_health_and_index(client):
     assert res.status_code == 200
     data = res.get_json()
     assert data["ok"] is True
-    assert data["service"] == "firma-x"
+    assert data["service"] == "noxsign"
 
     page = client.get("/")
     assert page.status_code == 200
     html = page.get_data(as_text=True)
-    assert "Firma X" in html
+    assert "NoxSign" in html
     assert "https://t.me/projectbnxyung7" in html
     assert "https://discord.gg/projectbnxyung7" in html
     assert "https://www.youtube.com/@bnxyung7" in html

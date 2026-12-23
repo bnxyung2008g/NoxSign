@@ -1,12 +1,12 @@
 workflows:
-  firma-x-ci:
-    name: Firma X — Compilar y empaquetar
+  noxsign-ci:
+    name: NoxSign — Compilar y empaquetar
     max_build_duration: 30
     instance_type: mac_mini_m2
     environment:
       xcode: "26.6"
       vars:
-        APP_NAME: "Firma X"
+        APP_NAME: "NoxSign"
         PYTHON_MIN: "3.10"
         PIP_DISABLE_PIP_VERSION_CHECK: "1"
     cache:
@@ -46,7 +46,7 @@ workflows:
           echo "=== compileall ==="
           "$PY" -m compileall -q app.py signing.py gunicorn.conf.py tests
           echo "=== import app ==="
-          "$PY" -c "import app, signing; print('Firma X', app.VERSION, '- import OK')"
+          "$PY" -c "import app, signing; print('NoxSign', app.VERSION, '- import OK')"
           echo "=== pytest ==="
           "$PY" -m pytest -q --disable-warnings --maxfail=1 2>&1 | tee "$CM_BUILD_DIR/artifacts/pytest.txt"
       - name: Verificar descarga de zsign
@@ -66,7 +66,7 @@ workflows:
           [ -n "$VERSION" ] || VERSION="1.0.0"
           COMMIT_SHA="$(git rev-parse --short=7 HEAD 2>/dev/null || echo "${CM_COMMIT:0:7}")"
           BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "${CM_BRANCH:-?}")"
-          NAME="FirmaX-v${VERSION}-${COMMIT_SHA}"
+          NAME="NoxSign-v${VERSION}-${COMMIT_SHA}"
           DIST="$CM_BUILD_DIR/dist"
           mkdir -p "$DIST"
           (
@@ -101,16 +101,16 @@ workflows:
       - "$CM_BUILD_DIR/dist/*-manifest.txt"
       - "$CM_BUILD_DIR/artifacts/pytest.txt"
 
-  firma-x-ios:
-    name: Firma X iOS — IPA sin firmar
+  noxsign-ios:
+    name: NoxSign iOS — IPA sin firmar
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
       xcode: "26.6"
       vars:
-        APP_NAME: "Firma X"
-        XCODE_PROJECT: "ios/FirmaX.xcodeproj"
-        XCODE_SCHEME: "FirmaX"
+        APP_NAME: "NoxSign"
+        XCODE_PROJECT: "ios/NoxSign.xcodeproj"
+        XCODE_SCHEME: "NoxSign"
     cache:
       cache_paths:
         - ~/Library/Caches/org.swift.swiftpm
@@ -151,18 +151,18 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             build 2>&1 | tee "$CM_BUILD_DIR/artifacts/xcodebuild.txt"
-          test -d "$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/FirmaX.app"
+          test -d "$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/NoxSign.app"
       - name: Empaquetar IPA sin firmar
         script: |
           set -euo pipefail
           VERSION="$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p' "$CM_BUILD_DIR/$XCODE_PROJECT/project.pbxproj" | head -1 | tr -d ' "')"
           [ -n "$VERSION" ] || VERSION="1.0.0"
           COMMIT_SHA="$(git rev-parse --short=7 HEAD 2>/dev/null || echo "${CM_COMMIT:0:7}")"
-          NAME="FirmaX-iOS-v${VERSION}-${COMMIT_SHA}-unsigned"
+          NAME="NoxSign-iOS-v${VERSION}-${COMMIT_SHA}-unsigned"
           DIST="$CM_BUILD_DIR/dist"
           rm -rf "$DIST" "$CM_BUILD_DIR/Payload"
           mkdir -p "$DIST" "$CM_BUILD_DIR/Payload"
-          cp -R "$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/FirmaX.app" "$CM_BUILD_DIR/Payload/"
+          cp -R "$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/NoxSign.app" "$CM_BUILD_DIR/Payload/"
           (cd "$CM_BUILD_DIR" && zip -qry "dist/${NAME}.ipa" Payload)
           (cd "$DIST" && shasum -a 256 "${NAME}.ipa" > "${NAME}.sha256")
           SHA="$(awk '{print $1}' "$DIST/${NAME}.sha256")"
@@ -173,7 +173,7 @@ workflows:
             echo "sha256:   ${SHA}"
             echo "commit:   ${CM_COMMIT:-desconocido}"
             echo "fecha:    $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "nota:     IPA sin firmar; fírmala con Firma X usando tu certificado antes de instalar."
+            echo "nota:     IPA sin firmar; fírmala con NoxSign usando tu certificado antes de instalar."
           } > "$DIST/${NAME}-manifest.txt"
           cat "$DIST/${NAME}-manifest.txt"
           ls -lh "$DIST"

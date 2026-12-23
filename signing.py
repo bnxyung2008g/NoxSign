@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Servicio de firma e instalación de IPA para Firma X.
+"""Servicio de firma e instalación de IPA para NoxSign.
 
 La firma se delega al binario `zsign`. El servidor no guarda certificados ni
 contraseñas: se usan en un directorio temporal que se borra al terminar.
@@ -465,7 +465,7 @@ def safe_signed_name(original_name: str) -> str:
     base = re.sub(r"[^A-Za-z0-9._ -]+", "_", base)
     base = re.sub(r"\s+", " ", base).strip(" ._-")[:80]
     if not base:
-        base = "FirmaX"
+        base = "NoxSign"
     return f"{base}-signed.ipa"
 
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Firma X — firmador e instalador básico de IPA (Flask)."""
+"""NoxSign — firmador e instalador básico de IPA (Flask)."""
 
 from __future__ import annotations
 
@@ -107,7 +107,7 @@ def health():
     return jsonify(
         {
             "ok": True,
-            "service": "firma-x",
+            "service": "noxsign",
             "version": VERSION,
             "zsignPlatform": signing._platform_key() or ("override" if os.environ.get("ZSIGN_PATH") else "unsupported"),
             "otaTtlHours": app.config["OTA_TTL_HOURS"],
@@ -147,7 +147,7 @@ def api_sign():
         response.headers["Retry-After"] = "15"
         return response, status
 
-    work_dir = tempfile.mkdtemp(prefix="firma-x-")
+    work_dir = tempfile.mkdtemp(prefix="noxsign-")
     try:
         p12_file = request.files.get("p12")
         provision_file = request.files.get("provision")

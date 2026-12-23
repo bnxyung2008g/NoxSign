@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: firma-x
+    name: noxsign
     runtime: python
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --config gunicorn.conf.py app:app
