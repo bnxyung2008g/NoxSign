@@ -394,3 +394,147 @@ def test_upload_limit_returns_json_413(client):
         assert res.get_json()["success"] is False
     finally:
         app_module.app.config["MAX_CONTENT_LENGTH"] = old
+
+
+def test_health_reports_metadata(client):
+    data = client.get("/api/health").get_json()
+    assert data["version"]
+    assert data["otaTtlHours"] == 24
+    assert data["zsignPlatform"] in {"override", "unsupported", "linux", "linux_arm", "macos"}
+
+
+def test_security_headers_present(client):
+    api_res = client.get("/api/health")
+    page_res = client.get("/")
+    for res in (api_res, page_res):
+        assert res.headers["X-Content-Type-Options"] == "nosniff"
+        assert res.headers["X-Frame-Options"] == "DENY"
+        assert res.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+        assert "camera=()" in res.headers["Permissions-Policy"]
+    csp = page_res.headers["Content-Security-Policy"]
+    assert "default-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+
+
+def test_inspect_requires_files(client):
+    res = client.post("/api/inspect", data={}, content_type="multipart/form-data")
+    assert res.status_code == 400
+    assert "Falta el archivo" in res.get_json()["error"]
+
+
+def test_inspect_rejects_oversized_password(client):
+    res = client.post(
+        "/api/inspect",
+        data={
+            "password": "x" * 300,
+            "p12": (io.BytesIO(make_cert()), "cert.p12"),
+            "provision": (io.BytesIO(make_profile()), "profile.mobileprovision"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 400
+    assert "contraseña" in res.get_json()["error"].lower()
+
+
+def test_sign_requires_expected_extensions(client):
+    p12_res = client.post(
+        "/api/sign",
+        data={
+            "password": "secret",
+            "p12": (io.BytesIO(make_cert()), "cert.txt"),
+            "provision": (io.BytesIO(make_profile()), "profile.mobileprovision"),
+            "ipa": (io.BytesIO(make_ipa()), "Demo.ipa"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert p12_res.status_code == 400
+    assert ".p12" in p12_res.get_json()["error"]
+
+    profile_res = client.post(
+        "/api/sign",
+        data={
+            "password": "secret",
+            "p12": (io.BytesIO(make_cert()), "cert.p12"),
+            "provision": (io.BytesIO(make_profile()), "profile.plist"),
+            "ipa": (io.BytesIO(make_ipa()), "Demo.ipa"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert profile_res.status_code == 400
+    assert ".mobileprovision" in profile_res.get_json()["error"]
+
+
+def test_sign_rejects_empty_ipa(client, monkeypatch):
+    monkeypatch.setattr(signing, "run_zsign", fake_zsign)
+    res = multipart_sign(client, ipa=b"")
+    assert res.status_code == 400
+    assert "vacía" in res.get_json()["error"]
+
+
+def test_ota_rejects_malformed_tokens(client):
+    assert client.get("/ota/short/manifest.plist").status_code == 404
+    assert client.get("/ota/" + "a" * 80 + "/app.ipa").status_code == 404
+    assert client.get("/ota/bad.token.1234567890/app.ipa").status_code == 404
+
+
+def test_parse_profile_rejects_garbage():
+    with pytest.raises(signing.SigningError):
+        signing.parse_profile(b"no es un perfil")
+    with pytest.raises(signing.SigningError):
+        signing.parse_profile(b"<?xml version='1.0'?><plist><array/></plist>")
+
+
+def test_compatibility_warnings():
+    ipa_info = {"bundleId": "com.example.app"}
+    matching = {"applicationIdentifier": "TEAMID1234.com.example.app"}
+    wildcard = {"applicationIdentifier": "TEAMID1234.*"}
+    mismatch = {"applicationIdentifier": "TEAMID1234.com.other.app"}
+    assert signing.compatibility_warnings(ipa_info, matching) == []
+    assert signing.compatibility_warnings(ipa_info, wildcard) == []
+    warnings = signing.compatibility_warnings(ipa_info, mismatch)
+    assert len(warnings) == 1
+    assert "com.other.app" in warnings[0]
+
+
+def test_read_ipa_info_errors(tmp_path):
+    missing_payload = tmp_path / "missing.ipa"
+    with zipfile.ZipFile(missing_payload, "w") as zf:
+        zf.writestr("readme.txt", "hola")
+    with pytest.raises(signing.SigningError) as excinfo:
+        signing.read_ipa_info(str(missing_payload))
+    assert "Payload" in str(excinfo.value)
+
+    bad_zip = tmp_path / "bad.ipa"
+    bad_zip.write_bytes(b"not a zip")
+    with pytest.raises(signing.SigningError) as excinfo:
+        signing.read_ipa_info(str(bad_zip))
+    assert "IPA" in str(excinfo.value) or "ZIP" in str(excinfo.value)
+
+
+def test_publish_ota_writes_manifest_and_icon(tmp_path):
+    ota_dir = tmp_path / "ota"
+    ota_dir.mkdir()
+    ipa = tmp_path / "signed.ipa"
+    ipa.write_bytes(b"PK" + b"0" * 128)
+    icon = b"\x89PNG\r\n\x1a\n" + b"1" * 32
+    published = signing.publish_ota(
+        str(ota_dir),
+        str(ipa),
+        {
+            "title": "Demo",
+            "bundleId": "com.example.app",
+            "version": "1.0.0",
+            "icon": icon,
+        },
+        "https://firma.example.com/",
+    )
+    entry = ota_dir / published["oid"]
+    assert (entry / "app.ipa").read_bytes().startswith(b"PK")
+    assert (entry / "icon.png").read_bytes() == icon
+    manifest = plistlib.loads((entry / "manifest.plist").read_bytes())
+    item = manifest["items"][0]
+    assert item["metadata"]["bundle-identifier"] == "com.example.app"
+    assert item["metadata"]["title"] == "Demo"
+    assert published["installUrl"].startswith("itms-services://?action=download-manifest&url=")
+    assert published["iconUrl"] == f"https://firma.example.com/ota/{published['oid']}/icon.png"
+    assert published["size"] == 130
