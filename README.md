@@ -207,6 +207,13 @@ Ejemplo de respuesta de `/api/sign`:
 - Discord: <https://discord.gg/projectbnxyung7>
 - YouTube: <https://www.youtube.com/@bnxyung7>
 
+## Documentación y contribuir
+
+- [Guía de uso](docs/GUIA_USO.md)
+- [Arquitectura](docs/ARQUITECTURA.md)
+- [Contribuir](CONTRIBUTING.md)
+- [Política de seguridad](SECURITY.md)
+
 ## Autor
 
 **BNXYUNG7** — <jaykonjustin@gmail.com>
