@@ -46,21 +46,108 @@ enum CertificateService {
             throw AppError.message("No se pudo extraer el certificado del .p12.")
         }
         let summary = (SecCertificateCopySubjectSummary(certificate) as String?) ?? "Certificado"
-        var expires: Date?
-        if let values = SecCertificateCopyValues(
-            certificate,
-            [kSecOIDX509V1ValidityNotAfter] as CFArray,
-            nil
-        ) as? [String: Any],
-           let entry = values[kSecOIDX509V1ValidityNotAfter as String] as? [String: Any] {
-            let rawValue = entry[kSecPropertyKeyValue as String]
-            if let number = rawValue as? NSNumber {
-                expires = Date(timeIntervalSinceReferenceDate: number.doubleValue)
-            } else if let date = rawValue as? Date {
-                expires = date
-            }
-        }
+        let expires = certificateExpiry(certificate)
         return P12Info(commonName: summary, expires: expires)
+    }
+
+    private struct DERElement {
+        let tag: UInt8
+        let content: Data
+    }
+
+    private struct DERReader {
+        private let bytes: [UInt8]
+        private var offset = 0
+
+        init(_ data: Data) {
+            self.bytes = [UInt8](data)
+        }
+
+        mutating func next() -> DERElement? {
+            guard offset + 2 <= bytes.count else { return nil }
+            let tag = bytes[offset]
+            offset += 1
+            var length = Int(bytes[offset])
+            offset += 1
+            if length & 0x80 != 0 {
+                let lengthBytes = length & 0x7F
+                guard lengthBytes > 0, lengthBytes <= 4, offset + lengthBytes <= bytes.count else { return nil }
+                length = 0
+                for _ in 0..<lengthBytes {
+                    length = (length << 8) | Int(bytes[offset])
+                    offset += 1
+                }
+            }
+            guard length >= 0, offset + length <= bytes.count else { return nil }
+            let content = Data(bytes[offset..<(offset + length)])
+            offset += length
+            return DERElement(tag: tag, content: content)
+        }
+    }
+
+    // SecCertificateCopyValues is macOS-only, so read notAfter from the DER-encoded certificate.
+    private static func certificateExpiry(_ certificate: SecCertificate) -> Date? {
+        let der = SecCertificateCopyData(certificate) as Data
+        var outer = DERReader(der)
+        guard let certificateSequence = outer.next(), certificateSequence.tag == 0x30 else { return nil }
+        var certReader = DERReader(certificateSequence.content)
+        guard let tbs = certReader.next(), tbs.tag == 0x30 else { return nil }
+        var tbsReader = DERReader(tbs.content)
+        guard var first = tbsReader.next() else { return nil }
+        if first.tag == 0xA0 {
+            guard let next = tbsReader.next() else { return nil }
+            first = next
+        }
+        guard first.tag == 0x02,
+              let signature = tbsReader.next(), signature.tag == 0x30,
+              let issuer = tbsReader.next(), issuer.tag == 0x30,
+              let validity = tbsReader.next(), validity.tag == 0x30 else { return nil }
+        var validityReader = DERReader(validity.content)
+        guard validityReader.next() != nil, let notAfter = validityReader.next() else { return nil }
+        return parseX509Time(notAfter)
+    }
+
+    private static func parseX509Time(_ element: DERElement) -> Date? {
+        guard let text = String(data: element.content, encoding: .ascii) else { return nil }
+        let chars = Array(text)
+        guard chars.last == "Z" else { return nil }
+        if element.tag == 0x17 {
+            guard chars.count == 11 || chars.count == 13,
+                  let yy = Int(String(chars[0..<2])),
+                  let month = Int(String(chars[2..<4])),
+                  let day = Int(String(chars[4..<6])),
+                  let hour = Int(String(chars[6..<8])),
+                  let minute = Int(String(chars[8..<10])) else { return nil }
+            let second: Int? = chars.count == 13 ? Int(String(chars[10..<12])) : 0
+            guard let second else { return nil }
+            let year = yy >= 50 ? 1900 + yy : 2000 + yy
+            return makeUTCDate(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+        }
+        if element.tag == 0x18 {
+            guard chars.count == 13 || chars.count == 15,
+                  let year = Int(String(chars[0..<4])),
+                  let month = Int(String(chars[4..<6])),
+                  let day = Int(String(chars[6..<8])),
+                  let hour = Int(String(chars[8..<10])),
+                  let minute = Int(String(chars[10..<12])) else { return nil }
+            let second: Int? = chars.count == 15 ? Int(String(chars[12..<14])) : 0
+            guard let second else { return nil }
+            return makeUTCDate(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+        }
+        return nil
+    }
+
+    private static func makeUTCDate(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) -> Date? {
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = hour
+        components.minute = minute
+        components.second = second
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? TimeZone.current
+        return calendar.date(from: components)
     }
 
     static func parseProfile(data: Data) throws -> ProfileInfo {
