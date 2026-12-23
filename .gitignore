@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+ota_store/
+zsign-bin/
+*.ipa
+*.p12
+*.pfx
+*.mobileprovision
+.DS_Store
