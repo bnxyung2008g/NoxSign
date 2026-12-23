@@ -1,0 +1,102 @@
+workflows:
+  firma-x-ci:
+    name: Firma X — Compilar y empaquetar
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: "26.6"
+      vars:
+        APP_NAME: "Firma X"
+        PYTHON_MIN: "3.10"
+        PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    cache:
+      cache_paths:
+        - ~/.cache/pip
+        - ~/Library/Caches/pip
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+        - pattern: main
+          include: true
+          source: false
+      cancel_previous_builds: true
+    scripts:
+      - name: Preparar Python y dependencias
+        script: |
+          set -euo pipefail
+          PY="$(command -v python3 || command -v python || true)"
+          [ -n "$PY" ] || { echo "ERROR: no hay python3 en la imagen"; exit 1; }
+          "$PY" --version
+          "$PY" -c 'import sys; assert sys.version_info >= (3, 10), "Se requiere Python 3.10+"; print("Python OK:", sys.version)'
+          VENV="$CM_BUILD_DIR/.venv"
+          "$PY" -m venv "$VENV"
+          "$VENV/bin/python" -m pip install --upgrade pip
+          "$VENV/bin/python" -m pip install -r requirements-dev.txt
+          echo "Dependencias instaladas en $VENV"
+      - name: Compilar y ejecutar tests
+        script: |
+          set -euo pipefail
+          PY="$CM_BUILD_DIR/.venv/bin/python"
+          mkdir -p "$CM_BUILD_DIR/artifacts"
+          echo "=== compileall ==="
+          "$PY" -m compileall -q app.py signing.py gunicorn.conf.py tests
+          echo "=== import app ==="
+          "$PY" -c "import app, signing; print('Firma X', app.VERSION, '- import OK')"
+          echo "=== pytest ==="
+          "$PY" -m pytest -q --disable-warnings --maxfail=1 2>&1 | tee "$CM_BUILD_DIR/artifacts/pytest.txt"
+      - name: Verificar descarga de zsign
+        script: |
+          set -euo pipefail
+          PY="$CM_BUILD_DIR/.venv/bin/python"
+          ZDIR="$CM_BUILD_DIR/zsign-bin"
+          Z="$("$PY" -c "import signing; print(signing.ensure_zsign('$ZDIR'))")"
+          test -x "$Z"
+          ls -lh "$Z"
+          file "$Z" || true
+          echo "zsign OK: $Z"
+      - name: Empaquetar release
+        script: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^VERSION = "\([^"]*\)"/\1/p' app.py | head -1)"
+          [ -n "$VERSION" ] || VERSION="1.0.0"
+          COMMIT_SHA="$(git rev-parse --short=7 HEAD 2>/dev/null || echo "${CM_COMMIT:0:7}")"
+          BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "${CM_BRANCH:-?}")"
+          NAME="FirmaX-v${VERSION}-${COMMIT_SHA}"
+          DIST="$CM_BUILD_DIR/dist"
+          mkdir -p "$DIST"
+          (
+            cd "$CM_BUILD_DIR"
+            zip -qr "dist/${NAME}.zip" . \
+              -x ".git/*" ".venv/*" "venv/*" \
+                 "__pycache__/*" "*/__pycache__/*" \
+                 ".pytest_cache/*" "ota_store/*" "zsign-bin/*" \
+                 "dist/*" "artifacts/*" ".env" \
+                 "*.p12" "*.pfx" "*.ipa" "*.mobileprovision"
+          )
+          (
+            cd "$DIST"
+            shasum -a 256 "${NAME}.zip" > "${NAME}.sha256"
+          )
+          SHA="$(awk '{print $1}' "$DIST/${NAME}.sha256")"
+          {
+            echo "producto: ${APP_NAME}"
+            echo "archivo:  ${NAME}.zip"
+            echo "version:  ${VERSION}"
+            echo "sha256:   ${SHA}"
+            echo "commit:   ${CM_COMMIT:-desconocido}"
+            echo "rama:     ${BRANCH}"
+            echo "python:   $("$CM_BUILD_DIR/.venv/bin/python" --version 2>&1)"
+            echo "fecha:    $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$DIST/${NAME}-manifest.txt"
+          cat "$DIST/${NAME}-manifest.txt"
+          ls -lh "$DIST"
+    artifacts:
+      - "$CM_BUILD_DIR/dist/*.zip"
+      - "$CM_BUILD_DIR/dist/*.sha256"
+      - "$CM_BUILD_DIR/dist/*-manifest.txt"
+      - "$CM_BUILD_DIR/artifacts/pytest.txt"

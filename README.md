@@ -23,6 +23,7 @@ firma-x/
 ├── app.py                  # Flask: páginas, /api/inspect, /api/sign y rutas OTA
 ├── signing.py              # Validación de .p12/.mobileprovision, IPA, zsign y OTA
 ├── gunicorn.conf.py        # Configuración de producción (1 worker, 8 hilos)
+├── codemagic.yaml          # CI: compilar, tests, verificar zsign y empaquetar
 ├── Procfile                # Start command para Render/Heroku-like
 ├── render.yaml             # Blueprint opcional para Render
 ├── requirements.txt        # Dependencias de ejecución
@@ -84,6 +85,23 @@ Variables útiles (ver `.env.example`):
 | `OTA_DIR` | `./ota_store` | Carpeta de IPAs firmadas |
 | `ZSIGN_DIR` | `./zsign-bin` | Carpeta del binario zsign |
 | `ZSIGN_PATH` | vacío | Ruta a un binario zsign propio |
+
+## Codemagic
+
+El repo incluye `codemagic.yaml` con el workflow **`firma-x-ci`** (“Firma X — Compilar y empaquetar”):
+
+1. Crea un virtualenv con el Python de la imagen y instala `requirements-dev.txt`.
+2. Compila el bytecode (`compileall`), importa la app y ejecuta los tests con `pytest`.
+3. Descarga y verifica el binario `zsign` para macOS arm64.
+4. Empaqueta un release `FirmaX-v<versión>-<commit>.zip` con su `.sha256` y manifest.
+
+Se dispara con `push` y `pull_request` sobre `main` (necesita el webhook de GitLab configurado en Codemagic; también puedes lanzarlo manualmente con **Start new build**).
+
+- Workflow: `firma-x-ci`
+- Máquina: `mac_mini_m2` con Xcode 26.6 (Python 3.12.7 incluido)
+- Artefactos: `dist/*.zip`, `dist/*.sha256`, `dist/*-manifest.txt`, `artifacts/pytest.txt`
+
+Para validar el YAML localmente puedes usar el esquema oficial: <https://codemagic.io/codemagic-schema.json>.
 
 ## API
 

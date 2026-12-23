@@ -6,6 +6,8 @@ __pycache__/
 .env
 ota_store/
 zsign-bin/
+dist/
+artifacts/
 *.ipa
 *.p12
 *.pfx
