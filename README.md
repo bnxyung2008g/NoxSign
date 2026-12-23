@@ -1,5 +1,28 @@
 # Firma X
 
+Firmador e instalador de IPA para iOS en dos formatos: **web** (Flask + zsign en servidor) y **app iOS nativa** (estilo GBox/ESign, con firma e instalación en el dispositivo).
+
+## App iOS (IPA tipo GBox/ESign)
+
+Proyecto SwiftUI en `ios/` para iOS 16+ que convierte tu iPhone en un firmador e instalador completo:
+
+- **Active Group**: importa `.p12`/`.pfx` + contraseña + `.mobileprovision`; valida el certificado, vencimiento, equipo, App ID y dispositivos. El grupo activo se usa para firmar y puedes cambiar de grupo desde la hoja de firma.
+- **Firma en el dispositivo** con [`Zsign-Package`](https://github.com/khcrysalis/Zsign-Package) (equivalente a zsign para iOS): extrae la IPA, parchea `Info.plist` (bundle ID, nombre, versión, build), inyecta `.dylib` opcional, firma con el grupo activo y vuelve a empaquetar la IPA.
+- **Biblioteca de apps**: importa IPAs desde Archivos, por URL o desde fuentes; guarda metadatos e iconos, muestra importadas y firmadas, y permite compartir/eliminar.
+- **Fuentes tipo AltStore**: añade URLs de `source.json`, navega las apps, mira versiones y descarga IPAs directamente.
+- **Instalación OTA local**: servidor HTTP embebido (`NWListener`) con `manifest.plist` y Rangos para `/app.ipa`; abre `itms-services://` (el instalador de iOS) directamente sin servidor externo. Opción de usar IP local o `127.0.0.1`.
+- **Entitlements personalizados**: editor por grupo (`.plist`) para firmar con permisos extra.
+- **Archivos y ajustes**: compartición de archivos activada (`Documents/FirmaX`), limpieza de temporales, enlaces de comunidad y créditos.
+
+> La app se distribuye como **IPA sin firmar** generada por Codemagic. Para instalarla la primera vez, fírmala con tu certificado usando la web de Firma X, Feather/ESign/AltStore/Sideloadly, o ábrela desde Xcode en macOS (requiere un perfil que incluya el UDID de tu iPhone o sea Enterprise).
+
+### Compilar la app iOS
+
+- En Codemagic: lanza el workflow **`firma-x-ios`** (ver sección Codemagic). Produce `FirmaX-iOS-v<versión>-<commit>-unsigned.ipa` con `.sha256` y manifest.
+- En macOS con Xcode 16+ (probado con Xcode 26.6): abre `ios/FirmaX.xcodeproj`, esquema `FirmaX`. Los paquetes SwiftPM (`Zsign-Package`, `ZIPFoundation`) se resuelven solos.
+
+## Web
+
 Firmador e instalador básico de IPA para iOS: importa tu certificado, revisa que el perfil sea compatible, prepara la IPA firmada e instálala por OTA o descárgala.
 
 - Flujo ordenado en 3 pasos: **Certificado → IPA → Instalar**
@@ -23,11 +46,22 @@ firma-x/
 ├── app.py                  # Flask: páginas, /api/inspect, /api/sign y rutas OTA
 ├── signing.py              # Validación de .p12/.mobileprovision, IPA, zsign y OTA
 ├── gunicorn.conf.py        # Configuración de producción (1 worker, 8 hilos)
-├── codemagic.yaml          # CI: compilar, tests, verificar zsign y empaquetar
+├── codemagic.yaml          # CI: web (firma-x-ci) + app iOS (firma-x-ios)
 ├── Procfile                # Start command para Render/Heroku-like
 ├── render.yaml             # Blueprint opcional para Render
 ├── requirements.txt        # Dependencias de ejecución
 ├── requirements-dev.txt    # Dependencias de pruebas
+├── ios/
+│   ├── FirmaX.xcodeproj/   # Proyecto Xcode (esquema compartido FirmaX)
+│   ├── Config/Info.plist   # Documentos, ATS local, esquema firmax y .ipa
+│   └── FirmaX/
+│       ├── FirmaXApp.swift # Entrada, pestañas y overlays
+│       ├── Models.swift    # Grupos, apps, opciones de firma y fuentes
+│       ├── Theme.swift     # Diseño oscuro y botones
+│       ├── Services/       # Certificados, IPA/ZIP, zsign, fuentes, OTA, Keychain
+│       ├── State/          # AppState (grupos, biblioteca, fuentes, firma)
+│       ├── Views/          # Inicio, Apps, Grupos, Fuentes, Ajustes, hojas
+│       └── Assets.xcassets # AppIcon y AccentColor
 ├── static/
 │   ├── index.html          # UI en español
 │   ├── styles.css          # Diseño oscuro responsive
@@ -88,18 +122,27 @@ Variables útiles (ver `.env.example`):
 
 ## Codemagic
 
-El repo incluye `codemagic.yaml` con el workflow **`firma-x-ci`** (“Firma X — Compilar y empaquetar”):
+El repo incluye `codemagic.yaml` con dos workflows:
+
+### `firma-x-ci` — Firma X web (“Compilar y empaquetar”)
 
 1. Crea un virtualenv con el Python de la imagen y instala `requirements-dev.txt`.
 2. Compila el bytecode (`compileall`), importa la app y ejecuta los tests con `pytest`.
 3. Descarga y verifica el binario `zsign` para macOS arm64.
 4. Empaqueta un release `FirmaX-v<versión>-<commit>.zip` con su `.sha256` y manifest.
 
-Se dispara con `push` y `pull_request` sobre `main` (necesita el webhook de GitLab configurado en Codemagic; también puedes lanzarlo manualmente con **Start new build**).
+### `firma-x-ios` — Firma X iOS (“IPA sin firmar”)
 
-- Workflow: `firma-x-ci`
+1. Resuelve los paquetes SwiftPM (`Zsign-Package` y `ZIPFoundation`).
+2. Compila `ios/FirmaX.xcodeproj`, esquema `FirmaX`, configuración `Release` para `iphoneos` sin firma (`CODE_SIGNING_ALLOWED=NO`).
+3. Empaqueta `Payload/FirmaX.app` como `FirmaX-iOS-v<versión>-<commit>-unsigned.ipa` con su `.sha256` y manifest.
+
+Ambos se disparan con `push` y `pull_request` sobre `main` (necesita el webhook de GitLab configurado en Codemagic; también puedes lanzarlo manualmente con **Start new build**).
+
+- Workflows: `firma-x-ci`, `firma-x-ios`
 - Máquina: `mac_mini_m2` con Xcode 26.6 (Python 3.12.7 incluido)
-- Artefactos: `dist/*.zip`, `dist/*.sha256`, `dist/*-manifest.txt`, `artifacts/pytest.txt`
+- Artefactos web: `dist/*.zip`, `dist/*.sha256`, `dist/*-manifest.txt`, `artifacts/pytest.txt`
+- Artefactos iOS: `dist/*.ipa`, `dist/*.sha256`, `dist/*-manifest.txt`, `artifacts/xcodebuild.txt`
 
 Para validar el YAML localmente puedes usar el esquema oficial: <https://codemagic.io/codemagic-schema.json>.
 
