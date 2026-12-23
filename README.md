@@ -228,8 +228,4 @@ Ejemplo de respuesta de `/api/sign`:
 - [Contribuir](CONTRIBUTING.md)
 - [Política de seguridad](SECURITY.md)
 
-## Autor
-
-**BNXYUNG7** — <jaykonjustin@gmail.com>
-
 © 2026 BNXYUNG7. Todos los derechos reservados.
