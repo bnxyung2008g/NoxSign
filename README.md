@@ -110,6 +110,19 @@ La firma usa el binario [`zsign`](https://github.com/zhlynn/zsign). En Linux/mac
 - Mantén **1 worker / 1 instancia** si usas disco local para los enlaces OTA, o comparte `OTA_DIR` entre instancias. Los límites de concurrencia (`SIGN_SLOTS`, `INSPECT_SLOTS`) son por proceso.
 - Configura `PUBLIC_BASE_URL` con la URL pública (sin `/` final) si estás detrás de proxy; si se omite, se deduce de la petición con `ProxyFix`.
 
+### Docker
+
+El repo incluye `Dockerfile` (Python 3.12 slim, usuario sin privilegios y healthcheck):
+
+```bash
+docker build -t noxsign .
+docker run --rm -p 8000:8000 \
+  -e PUBLIC_BASE_URL=https://firma.example.com \
+  noxsign
+```
+
+Para conservar los enlaces OTA entre reinicios, monta un volumen en `/app/ota_store`.
+
 ### Render
 
 El repo incluye `render.yaml` (servicio `noxsign`). Pasos manuales equivalentes:
