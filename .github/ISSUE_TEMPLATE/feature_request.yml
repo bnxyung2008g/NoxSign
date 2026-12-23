@@ -1,0 +1,38 @@
+name: Proponer una mejora
+description: Sugiere una nueva función o una mejora para NoxSign.
+title: "[Mejora] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Web (Flask)
+        - App iOS (SwiftUI)
+        - Firma / certificados
+        - Instalación OTA
+        - UDIDs
+        - Documentación
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: ¿Qué problema resuelve?
+      description: Explica la necesidad o el inconveniente actual.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Describe cómo imaginas la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Opcional. Otras ideas o soluciones que hayas probado.
