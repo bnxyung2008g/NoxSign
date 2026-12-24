@@ -36,7 +36,8 @@ enum CertificateService {
             }
             throw AppError.message("No se pudo leer el certificado .p12 (código \(status)).")
         }
-        guard let array = items as? [[String: Any]], let first = array.first,
+        guard let array = items as? [[String: Any]],
+              let first = array.first(where: { $0[kSecImportItemIdentity as String] != nil }),
               let identityValue = first[kSecImportItemIdentity as String] else {
             throw AppError.message("El archivo no contiene una identidad (certificado + clave privada).")
         }

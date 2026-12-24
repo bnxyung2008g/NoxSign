@@ -1,0 +1,45 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Mostrar versión de Xcode
+        run: xcodebuild -version
+
+      - name: Resolver paquetes Swift
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project ios/NoxSign.xcodeproj \
+            -scheme NoxSign \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+
+      - name: Compilar app iOS
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/NoxSign.xcodeproj \
+            -scheme NoxSign \
+            -destination "generic/platform=iOS" \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"

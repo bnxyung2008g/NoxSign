@@ -12,8 +12,7 @@ struct GroupImportSheet: View {
     @State private var p12Name: String?
     @State private var profileURL: URL?
     @State private var profileName: String?
-    @State private var showP12Picker = false
-    @State private var showProfilePicker = false
+    @State private var showFilePicker = false
     @State private var isImporting = false
     @State private var errorMessage: String?
 
@@ -41,6 +40,14 @@ struct GroupImportSheet: View {
         return types
     }
 
+    private var pickerTypes: [UTType] {
+        var types = p12Types
+        for type in profileTypes where !types.contains(type) {
+            types.append(type)
+        }
+        return types
+    }
+
     private var canImport: Bool {
         p12URL != nil && profileURL != nil && !isImporting
     }
@@ -58,7 +65,7 @@ struct GroupImportSheet: View {
                             icon: "key.fill",
                             fileName: p12Name
                         ) {
-                            showP12Picker = true
+                            showFilePicker = true
                         }
                         fileCard(
                             title: "Perfil de aprovisionamiento",
@@ -66,7 +73,7 @@ struct GroupImportSheet: View {
                             icon: "doc.text.fill",
                             fileName: profileName
                         ) {
-                            showProfilePicker = true
+                            showFilePicker = true
                         }
                         passwordField
                         nameField
@@ -107,11 +114,8 @@ struct GroupImportSheet: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(isImporting)
-        .fileImporter(isPresented: $showP12Picker, allowedContentTypes: p12Types, allowsMultipleSelection: false) { result in
-            handlePick(result, isP12: true)
-        }
-        .fileImporter(isPresented: $showProfilePicker, allowedContentTypes: profileTypes, allowsMultipleSelection: false) { result in
-            handlePick(result, isP12: false)
+        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: pickerTypes, allowsMultipleSelection: false) { result in
+            handlePick(result)
         }
         .onDisappear {
             AppPaths.removeStaged(p12URL)
@@ -235,32 +239,25 @@ struct GroupImportSheet: View {
         .padding(.horizontal, 4)
     }
 
-    private func handlePick(_ result: Result<[URL], Error>, isP12: Bool) {
+    private func handlePick(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
             let ext = url.pathExtension.lowercased()
-            if isP12 {
-                guard ext == "p12" || ext == "pfx" else {
-                    errorMessage = "Selecciona un archivo .p12 o .pfx con la clave privada."
-                    return
-                }
-            } else {
-                guard ext == "mobileprovision" else {
-                    errorMessage = "Selecciona un archivo .mobileprovision."
-                    return
-                }
+            guard ext == "p12" || ext == "pfx" || ext == "mobileprovision" else {
+                errorMessage = "Selecciona un archivo .p12/.pfx o un .mobileprovision."
+                return
             }
             do {
                 let staged = try AppPaths.stagePicked(url)
-                if isP12 {
-                    AppPaths.removeStaged(p12URL)
-                    p12URL = staged
-                    p12Name = url.lastPathComponent
-                } else {
+                if ext == "mobileprovision" {
                     AppPaths.removeStaged(profileURL)
                     profileURL = staged
                     profileName = url.lastPathComponent
+                } else {
+                    AppPaths.removeStaged(p12URL)
+                    p12URL = staged
+                    p12Name = url.lastPathComponent
                 }
                 errorMessage = nil
             } catch {

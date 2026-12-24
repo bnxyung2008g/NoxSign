@@ -2,14 +2,25 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct HomeView: View {
+    private enum HomeSheet: Identifiable {
+        case urlImport
+        case sign(IPAItem)
+
+        var id: String {
+            switch self {
+            case .urlImport: return "url-import"
+            case .sign(let item): return "sign-\(item.id.uuidString)"
+            }
+        }
+    }
+
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var installer: InstallManager
     @Binding var selectedTab: Int
 
     @State private var selectedAppID: UUID?
     @State private var showIPAImporter = false
-    @State private var showURLSheet = false
-    @State private var signItem: IPAItem?
+    @State private var activeSheet: HomeSheet?
     @State private var isImportingIPA = false
     @State private var preparingAppID: UUID?
 
@@ -63,11 +74,13 @@ struct HomeView: View {
             .fileImporter(isPresented: $showIPAImporter, allowedContentTypes: ipaTypes, allowsMultipleSelection: false) { result in
                 handleIPAImport(result)
             }
-            .sheet(isPresented: $showURLSheet) {
-                ImportURLSheet()
-            }
-            .sheet(item: $signItem) { item in
-                SignSheet(item: item)
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .urlImport:
+                    ImportURLSheet()
+                case .sign(let item):
+                    SignSheet(item: item)
+                }
             }
         }
     }
@@ -251,7 +264,7 @@ struct HomeView: View {
                 .disabled(isImportingIPA)
 
                 Button {
-                    showURLSheet = true
+                    activeSheet = .urlImport
                 } label: {
                     Label("Descargar desde URL", systemImage: "link")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -358,7 +371,7 @@ struct HomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Button {
-                        signItem = item
+                        activeSheet = .sign(item)
                     } label: {
                         Label("Firmar IPA", systemImage: "signature")
                     }

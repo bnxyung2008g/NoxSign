@@ -23,10 +23,23 @@ struct NoxSignApp: App {
     }
 }
 
+private enum RootSheet: Identifiable {
+    case groupImport(GroupImportSeed)
+    case install(InstallSession)
+
+    var id: String {
+        switch self {
+        case .groupImport(let seed): return "group-\(seed.id.uuidString)"
+        case .install(let session): return "install-\(session.id.uuidString)"
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var installer: InstallManager
     @State private var selectedTab: Int = 0
+    @State private var rootSheet: RootSheet?
 
     var body: some View {
         ZStack {
@@ -42,9 +55,6 @@ struct ContentView: View {
                     .tag(2)
             }
             .tint(Theme.accent)
-            .sheet(item: $state.groupImportSeed) { seed in
-                GroupImportSheet(seed: seed)
-            }
 
             if state.downloadActive {
                 DownloadOverlay(name: state.downloadName, progress: state.downloadProgress)
@@ -64,8 +74,24 @@ struct ContentView: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .sheet(item: $installer.session, onDismiss: { installer.stop() }) { session in
-            InstallSheet(session: session)
+        .onReceive(state.$groupImportSeed) { seed in
+            guard let seed else { return }
+            rootSheet = .groupImport(seed)
+        }
+        .onReceive(installer.$session) { session in
+            guard let session else { return }
+            rootSheet = .install(session)
+        }
+        .sheet(item: $rootSheet, onDismiss: {
+            state.clearGroupImportSeed()
+            installer.stop()
+        }) { sheet in
+            switch sheet {
+            case .groupImport(let seed):
+                GroupImportSheet(seed: seed)
+            case .install(let session):
+                InstallSheet(session: session)
+            }
         }
         .alert("No se pudo iniciar la instalación", isPresented: Binding(
             get: { installer.errorMessage != nil },
