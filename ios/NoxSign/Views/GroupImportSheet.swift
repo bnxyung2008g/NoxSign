@@ -12,7 +12,6 @@ struct GroupImportSheet: View {
     @State private var p12Name: String?
     @State private var profileURL: URL?
     @State private var profileName: String?
-    @State private var showFilePicker = false
     @State private var isImporting = false
     @State private var errorMessage: String?
 
@@ -65,7 +64,7 @@ struct GroupImportSheet: View {
                             icon: "key.fill",
                             fileName: p12Name
                         ) {
-                            showFilePicker = true
+                            pickFile()
                         }
                         fileCard(
                             title: "Perfil de aprovisionamiento",
@@ -73,7 +72,7 @@ struct GroupImportSheet: View {
                             icon: "doc.text.fill",
                             fileName: profileName
                         ) {
-                            showFilePicker = true
+                            pickFile()
                         }
                         passwordField
                         nameField
@@ -114,9 +113,6 @@ struct GroupImportSheet: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(isImporting)
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: pickerTypes, allowsMultipleSelection: false) { result in
-            handlePick(result)
-        }
         .onDisappear {
             AppPaths.removeStaged(p12URL)
             AppPaths.removeStaged(profileURL)
@@ -239,32 +235,37 @@ struct GroupImportSheet: View {
         .padding(.horizontal, 4)
     }
 
-    private func handlePick(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            let ext = url.pathExtension.lowercased()
-            guard ext == "p12" || ext == "pfx" || ext == "mobileprovision" else {
-                errorMessage = "Selecciona un archivo .p12/.pfx o un .mobileprovision."
-                return
+    private func pickFile() {
+        guard !isImporting else { return }
+        DocumentPickerCoordinator.shared.present(types: pickerTypes) { urls in
+            handlePicked(urls)
+        }
+    }
+
+    private func handlePicked(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        let pickedName = url.lastPathComponent
+        let ext = pickedName.lowercased().split(separator: ".").last.map(String.init) ?? ""
+        guard ext == "p12" || ext == "pfx" || ext == "mobileprovision" else {
+            try? FileManager.default.removeItem(at: url)
+            errorMessage = "Selecciona un archivo .p12/.pfx o un .mobileprovision."
+            return
+        }
+        do {
+            let staged = try AppPaths.stagePicked(url)
+            try? FileManager.default.removeItem(at: url)
+            if ext == "mobileprovision" {
+                AppPaths.removeStaged(profileURL)
+                profileURL = staged
+                profileName = pickedName
+            } else {
+                AppPaths.removeStaged(p12URL)
+                p12URL = staged
+                p12Name = pickedName
             }
-            do {
-                let staged = try AppPaths.stagePicked(url)
-                if ext == "mobileprovision" {
-                    AppPaths.removeStaged(profileURL)
-                    profileURL = staged
-                    profileName = url.lastPathComponent
-                } else {
-                    AppPaths.removeStaged(p12URL)
-                    p12URL = staged
-                    p12Name = url.lastPathComponent
-                }
-                errorMessage = nil
-            } catch {
-                errorMessage = "No se pudo leer el archivo: \(error.localizedDescription)"
-            }
-        case .failure(let error):
-            errorMessage = "No se pudo seleccionar el archivo: \(error.localizedDescription)"
+            errorMessage = nil
+        } catch {
+            errorMessage = "No se pudo leer el archivo: \(error.localizedDescription)"
         }
     }
 

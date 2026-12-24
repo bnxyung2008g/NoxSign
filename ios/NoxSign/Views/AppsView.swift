@@ -13,7 +13,6 @@ struct AppsView: View {
     @EnvironmentObject private var state: AppState
     @State private var query: String = ""
     @State private var filter: Filter = .all
-    @State private var showImporter = false
     @State private var showURLSheet = false
 
     private var ipaTypes: [UTType] {
@@ -72,9 +71,6 @@ struct AppsView: View {
             .navigationDestination(for: IPAItem.self) { item in
                 AppDetailView(item: item)
             }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: ipaTypes, allowsMultipleSelection: false) { result in
-                handleImportResult(result)
-            }
             .sheet(isPresented: $showURLSheet) {
                 ImportURLSheet()
             }
@@ -85,7 +81,7 @@ struct AppsView: View {
     private var actionButtons: some View {
         HStack(spacing: 10) {
             Button {
-                showImporter = true
+                pickIPA()
             } label: {
                 Label("Importar IPA", systemImage: "square.and.arrow.down")
             }
@@ -177,19 +173,21 @@ struct AppsView: View {
         .card()
     }
 
-    private func handleImportResult(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            guard url.pathExtension.lowercased() == "ipa" else {
-                state.showToast("Selecciona un archivo .ipa", style: .error)
-                return
-            }
-            Task { @MainActor in
-                await state.importIPAFile(url)
-            }
-        case .failure(let error):
-            state.showToast("No se pudo seleccionar: \(error.localizedDescription)", style: .error)
+    private func pickIPA() {
+        DocumentPickerCoordinator.shared.present(types: ipaTypes) { urls in
+            handlePickedIPA(urls)
+        }
+    }
+
+    private func handlePickedIPA(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        guard url.pathExtension.lowercased() == "ipa" else {
+            state.showToast("Selecciona un archivo .ipa", style: .error)
+            return
+        }
+        Task { @MainActor in
+            await state.importIPAFile(url)
+            try? FileManager.default.removeItem(at: url)
         }
     }
 }

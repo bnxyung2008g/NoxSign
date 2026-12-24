@@ -19,7 +19,6 @@ struct HomeView: View {
     @Binding var selectedTab: Int
 
     @State private var selectedAppID: UUID?
-    @State private var showIPAImporter = false
     @State private var activeSheet: HomeSheet?
     @State private var isImportingIPA = false
     @State private var preparingAppID: UUID?
@@ -71,9 +70,6 @@ struct HomeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .fileImporter(isPresented: $showIPAImporter, allowedContentTypes: ipaTypes, allowsMultipleSelection: false) { result in
-                handleIPAImport(result)
-            }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .urlImport:
@@ -249,7 +245,7 @@ struct HomeView: View {
             stepHeader(number: "2", title: "Elige la IPA", done: selectedItem != nil)
             VStack(alignment: .leading, spacing: 12) {
                 Button {
-                    showIPAImporter = true
+                    pickIPA()
                 } label: {
                     HStack(spacing: 8) {
                         if isImportingIPA {
@@ -453,18 +449,20 @@ struct HomeView: View {
         }
     }
 
-    private func handleIPAImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            guard url.pathExtension.lowercased() == "ipa" else {
-                state.showToast("Selecciona un archivo .ipa", style: .error)
-                return
-            }
-            importIPA(url)
-        case .failure(let error):
-            state.showToast("No se pudo seleccionar: \(error.localizedDescription)", style: .error)
+    private func pickIPA() {
+        guard !isImportingIPA else { return }
+        DocumentPickerCoordinator.shared.present(types: ipaTypes) { urls in
+            handlePickedIPA(urls)
         }
+    }
+
+    private func handlePickedIPA(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        guard url.pathExtension.lowercased() == "ipa" else {
+            state.showToast("Selecciona un archivo .ipa", style: .error)
+            return
+        }
+        importIPA(url)
     }
 
     private func importIPA(_ url: URL) {
@@ -472,6 +470,7 @@ struct HomeView: View {
         isImportingIPA = true
         Task { @MainActor in
             let item = await state.importIPAFile(url)
+            try? FileManager.default.removeItem(at: url)
             isImportingIPA = false
             if let item {
                 selectedAppID = item.id

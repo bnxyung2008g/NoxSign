@@ -17,7 +17,6 @@ struct SignSheet: View {
     @State private var showAdvanced = false
     @State private var dylibURL: URL?
     @State private var dylibDisplayName: String?
-    @State private var showDylibPicker = false
     @State private var isSigning = false
     @State private var phase = ""
     @State private var errorMessage: String?
@@ -83,9 +82,6 @@ struct SignSheet: View {
             if version.isEmpty { version = item.version }
             if build.isEmpty { build = item.build }
             if minVersion.isEmpty { minVersion = item.minOs }
-        }
-        .fileImporter(isPresented: $showDylibPicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
-            handleDylibPick(result)
         }
         .onDisappear {
             AppPaths.removeStaged(dylibURL)
@@ -344,7 +340,7 @@ struct SignSheet: View {
                 )
             } else {
                 Button {
-                    showDylibPicker = true
+                    pickDylib()
                 } label: {
                     Label("Elegir archivo .dylib", systemImage: "plus.circle.fill")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
@@ -497,24 +493,27 @@ struct SignSheet: View {
         }
     }
 
-    private func handleDylibPick(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            guard url.pathExtension.lowercased() == "dylib" else {
-                errorMessage = "Selecciona un archivo con extensión .dylib."
-                return
-            }
-            do {
-                let staged = try AppPaths.stagePicked(url)
-                AppPaths.removeStaged(dylibURL)
-                dylibURL = staged
-                dylibDisplayName = url.lastPathComponent
-            } catch {
-                errorMessage = "No se pudo leer la dylib: \(error.localizedDescription)"
-            }
-        case .failure(let error):
-            errorMessage = "No se pudo seleccionar la dylib: \(error.localizedDescription)"
+    private func pickDylib() {
+        DocumentPickerCoordinator.shared.present(types: [.data]) { urls in
+            handlePickedDylib(urls)
+        }
+    }
+
+    private func handlePickedDylib(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        let pickedName = url.lastPathComponent
+        guard url.pathExtension.lowercased() == "dylib" else {
+            errorMessage = "Selecciona un archivo con extensión .dylib."
+            return
+        }
+        do {
+            let staged = try AppPaths.stagePicked(url)
+            try? FileManager.default.removeItem(at: url)
+            AppPaths.removeStaged(dylibURL)
+            dylibURL = staged
+            dylibDisplayName = pickedName
+        } catch {
+            errorMessage = "No se pudo leer la dylib: \(error.localizedDescription)"
         }
     }
 }
