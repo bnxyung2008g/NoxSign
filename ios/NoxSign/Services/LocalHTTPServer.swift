@@ -233,19 +233,18 @@ final class LocalHTTPServer {
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body { margin: 0; min-height: 100vh; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; padding: 28px 20px; }
-        body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 15% 10%, rgba(139,92,246,0.28), transparent 55%), radial-gradient(circle at 90% 95%, rgba(25,227,255,0.14), transparent 50%); }
         .wrap { position: relative; width: 100%; max-width: 420px; text-align: center; }
-        .badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; color: #19E3FF; border: 1px solid rgba(25,227,255,0.35); background: rgba(139,92,246,0.14); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
+        .badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; color: #fff; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.06); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
         h1 { margin: 0 0 6px; font-size: 28px; font-weight: 900; line-height: 1.15; word-break: break-word; }
-        .meta { margin: 0 0 26px; font-size: 12px; color: #9BA0B3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
-        .btn { display: block; width: 100%; padding: 17px 20px; border-radius: 18px; background: linear-gradient(135deg, #8B5CF6, #19E3FF); color: #fff; font-size: 17px; font-weight: 800; text-decoration: none; box-shadow: 0 14px 40px rgba(139,92,246,0.45); }
+        .meta { margin: 0 0 26px; font-size: 12px; color: #9A9AA2; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+        .btn { display: block; width: 100%; padding: 17px 20px; border-radius: 16px; background: #fff; color: #000; font-size: 17px; font-weight: 800; text-decoration: none; }
         .btn:active { opacity: 0.8; }
-        .hint { margin: 16px 6px 0; font-size: 13px; line-height: 1.45; color: #9BA0B3; }
-        .card { margin-top: 22px; padding: 16px; text-align: left; border-radius: 18px; background: #0B0B10; border: 1px solid rgba(255,255,255,0.09); }
+        .hint { margin: 16px 6px 0; font-size: 13px; line-height: 1.45; color: #9A9AA2; }
+        .card { margin-top: 22px; padding: 16px; text-align: left; border-radius: 18px; background: #0C0C0C; border: 1px solid rgba(255,255,255,0.10); }
         .card b { display: block; font-size: 13px; margin-bottom: 4px; color: #fff; }
-        .card span { display: block; font-size: 12px; line-height: 1.5; color: #9BA0B3; }
-        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #19E3FF; font-size: 11px; }
-        .brand { margin-top: 26px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #666B7A; }
+        .card span { display: block; font-size: 12px; line-height: 1.5; color: #9A9AA2; }
+        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; font-size: 11px; }
+        .brand { margin-top: 26px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #63636B; }
         </style>
         </head>
         <body>
@@ -254,7 +253,7 @@ final class LocalHTTPServer {
           <h1>\(safeTitle)</h1>
           <p class="meta">v\(safeVersion) · \(safeBundle)</p>
           <a class="btn" href="\(safeInstall)">Instalar ahora</a>
-          <p class="hint">Pulsa «Instalar ahora» y confirma «Instalar» cuando iOS lo pida. Mantén NoxSign abierta hasta que termine la instalación.</p>
+          <p class="hint">Pulsa «Instalar ahora» y confirma «Instalar» cuando iOS lo pida. NoxSign mantiene el servidor activo mientras iOS descarga la IPA.</p>
           <div class="card">
             <b>¿No inicia la instalación?</b>
             <span>Abre esta página en Safari en este mismo iPhone con el servidor activo (<code>\(safeHost)</code>). Si el enlace no responde, activa «Usar IP local para instalar» en Ajustes de NoxSign y vuelve a abrir esta página.</span>

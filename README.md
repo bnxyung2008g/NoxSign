@@ -7,25 +7,21 @@
 ![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/iOS-SwiftUI-0D96F6?logo=swift&logoColor=white)
 
-NoxSign es un firmador e instalador de IPA para iOS en dos formatos: **app iOS nativa** (estilo GBox/ESign, con firma e instalación en el dispositivo) y **web** (Flask + zsign en servidor). Tema negro infinito con acentos violeta y cian, logo propio y gestión completa de UDIDs.
+NoxSign es un firmador e instalador de IPA para iOS en dos formatos: **app iOS nativa** (estilo GBox/ESign, con firma e instalación en el dispositivo) y **web** (Flask + zsign en servidor). App iOS con tema negro puro, interfaz monocroma y tres pestañas claras: **Firmar**, **Apps** y **Ajustes**.
 
 ## App iOS (IPA tipo GBox/ESign)
 
 Proyecto SwiftUI en `ios/` para iOS 16+ que convierte tu iPhone en un firmador e instalador completo:
 
-- **Active Group**: importa `.p12`/`.pfx` + contraseña + `.mobileprovision`; valida el certificado, vencimiento, equipo, App ID y dispositivos. El grupo activo se usa para firmar y puedes cambiar de grupo desde la hoja de firma.
-- **Importación cómoda**: selectores para `.p12`/`.pfx` y `.mobileprovision`, apertura desde otras apps ("Abrir con NoxSign") y hoja de importación precargada cuando compartes archivos de certificado.
-- **Gestión de UDIDs**:
-  - Lista manual de dispositivos (añadir, editar, eliminar, buscar, copiar UDID).
-  - **Registro automático del UDID de este iPhone** con el servicio de perfiles de Apple: NoxSign levanta un servidor local, muestra una página en Safari y entrega un perfil temporal `.mobileconfig`; cuando iOS lo instala, el dispositivo reporta su UDID, modelo y versión de iOS a NoxSign. El perfil se puede borrar después en Ajustes.
-  - Sincronización de UDIDs desde los perfiles `.mobileprovision` importados y cobertura contra el grupo activo (badges **CUBIERTO**, **FUERA DEL PERFIL** o **SIN GRUPO**; los perfiles Enterprise cubren todos).
-  - Exportación de la lista en CSV y sincronización masiva de todos los perfiles.
-- **Firma en el dispositivo** con [`Zsign-Package`](https://github.com/khcrysalis/Zsign-Package) (equivalente a zsign para iOS): extrae la IPA, parchea `Info.plist` (bundle ID, nombre, versión, build), inyecta `.dylib` opcional, firma con el grupo activo, verifica `embedded.mobileprovision` + ejecutable firmado y vuelve a empaquetar la IPA.
-- **Biblioteca de apps**: importa IPAs desde Archivos, por URL o desde fuentes; guarda metadatos e iconos, muestra importadas y firmadas, y permite compartir/eliminar.
-- **Fuentes tipo AltStore**: añade URLs de `source.json`, navega las apps, mira versiones y descarga IPAs directamente.
-- **Instalación OTA local**: servidor HTTP embebido (`NWListener`) con `manifest.plist` y Rangos para `/app.ipa`; abre `itms-services://` (el instalador de iOS) directamente sin servidor externo, con página `/install` de respaldo en Safari (y apertura automática si el sistema rechaza el esquema `itms-services`). Opción de usar IP local o `127.0.0.1`.
+- **Pestaña Firmar (flujo en 3 pasos)**: importa tu certificado, elige la IPA y fírmala o instálala desde la misma pantalla.
+- **Certificado / Active Group**: importa `.p12`/`.pfx` + contraseña + `.mobileprovision`; valida el certificado, vencimiento, equipo, App ID y dispositivos. Puedes guardar varios grupos y cambiar el activo. Apertura desde otras apps ("Abrir con NoxSign") con hoja de importación precargada.
+- **Firma en el dispositivo** con [`Zsign-Package`](https://github.com/khcrysalis/Zsign-Package) (equivalente a zsign para iOS): extrae la IPA, parchea `Info.plist` (bundle ID, nombre, versión, build, iOS mínimo), inyecta `.dylib` opcional, firma con el grupo activo, concreta entitlements comodín, verifica `embedded.mobileprovision` + ejecutable firmado y vuelve a empaquetar la IPA.
+- **Biblioteca de apps**: importa IPAs desde Archivos o por URL; guarda metadatos e iconos, muestra importadas y firmadas, y permite firmar, instalar, compartir o eliminar.
+- **Instalación OTA local**: servidor HTTP embebido (`NWListener`) con `manifest.plist` y Rangos para `/app.ipa`; mantiene la app activa en segundo plano con audio silencioso mientras iOS descarga, abre `itms-services://` (el instalador de iOS) directamente sin servidor externo, con página `/install` de respaldo en Safari. Opción de usar IP local o `127.0.0.1`.
 - **Entitlements personalizados**: editor por grupo (`.plist`) para firmar con permisos extra.
-- **Archivos y ajustes**: compartición de archivos activada (`Documents/NoxSign`), limpieza de temporales, registro de UDIDs, enlaces de comunidad y créditos.
+- **Archivos y ajustes**: compartición de archivos activada (`Documents/NoxSign`), limpieza de temporales y créditos.
+
+> Para instalar, el `.mobileprovision` debe incluir el UDID de tu iPhone (o ser Enterprise) y no estar vencido. Puedes ver los UDIDs incluidos en los detalles de cada certificado.
 
 > La app se distribuye como **IPA sin firmar** generada por Codemagic. Para instalarla la primera vez, fírmala con tu certificado usando la web de NoxSign, Feather/ESign/AltStore/Sideloadly, o ábrela desde Xcode en macOS (requiere un perfil que incluya el UDID de tu iPhone o sea Enterprise).
 
@@ -68,12 +64,12 @@ noxsign/
 │   ├── NoxSign.xcodeproj/  # Proyecto Xcode (esquema compartido NoxSign)
 │   ├── Config/Info.plist   # Documentos, ATS local, esquema noxsign, audio de fondo y tipos .p12/.pfx/.mobileprovision/.ipa
 │   └── NoxSign/
-│       ├── NoxSignApp.swift # Entrada, pestañas (Inicio, Apps, Grupos, UDIDs, Ajustes) y overlays
-│       ├── Models.swift    # Grupos, apps, opciones de firma, fuentes y dispositivos registrados
-│       ├── Theme.swift     # Tema negro infinito con acentos violeta/cian
-│       ├── Services/       # Certificados, IPA/ZIP, zsign, fuentes, OTA, Keychain, servidor de captura UDID
-│       ├── State/          # AppState (grupos, biblioteca, fuentes, firma, UDIDs) y captura de UDID
-│       ├── Views/          # Inicio, Apps, Grupos, UDIDs, Fuentes, Ajustes, hojas
+│       ├── NoxSignApp.swift # Entrada, pestañas (Firmar, Apps, Ajustes) y overlays
+│       ├── Models.swift    # Grupos, apps, opciones de firma y modelos auxiliares
+│       ├── Theme.swift     # Tema negro puro con acentos monocromos
+│       ├── Services/       # Certificados, IPA/ZIP, zsign, OTA, Keychain y almacenamiento de grupos
+│       ├── State/          # AppState (grupos, biblioteca, firma y ajustes)
+│       ├── Views/          # Firmar (Home), Apps, Ajustes y hojas de firma/instalación
 │       └── Assets.xcassets # AppIcon, AccentColor y BrandLogo
 ├── static/
 │   ├── index.html          # UI en español
@@ -213,7 +209,7 @@ Ejemplo de respuesta de `/api/sign`:
 - Las llamadas a `zsign` usan lista de argumentos (sin shell) y tiempo máximo configurable (`ZSIGN_MAX_SECONDS`).
 - Se validan extensiones, tamaño de subida y nombres de archivo; los enlaces OTA aceptan solo tokens con formato seguro.
 - El servidor no verifica la autenticidad del certificado contra Apple: solo revisa que sea legible, que tenga clave privada y que no esté vencido.
-- En la app iOS, los UDIDs registrados se guardan solo en el dispositivo; el perfil temporal de registro UDID puede eliminarse en Ajustes de iOS después de usarlo.
+- En la app iOS, los certificados, perfiles y contraseñas se guardan solo en el dispositivo (Keychain para contraseñas) y nunca se envían a internet.
 
 ## Comunidad
 

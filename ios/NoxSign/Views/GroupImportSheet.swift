@@ -78,7 +78,7 @@ struct GroupImportSheet: View {
                         } label: {
                             HStack(spacing: 9) {
                                 if isImporting {
-                                    ProgressView().tint(.white)
+                                    ProgressView().tint(.black)
                                     Text("Validando grupo…")
                                 } else {
                                     Image(systemName: "checkmark.seal.fill")
@@ -242,7 +242,7 @@ struct GroupImportSheet: View {
             let ext = url.pathExtension.lowercased()
             if isP12 {
                 guard ext == "p12" || ext == "pfx" else {
-                    errorMessage = "Selecciona un archivo .p12 o .pfx."
+                    errorMessage = "Selecciona un archivo .p12 o .pfx con la clave privada."
                     return
                 }
             } else {

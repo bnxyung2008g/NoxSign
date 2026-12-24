@@ -9,11 +9,9 @@ struct SettingsView: View {
                 AppBackground()
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
-                        ScreenTitle(title: "Ajustes", subtitle: "Instalación, almacenamiento y más", systemImage: "gearshape.fill")
+                        ScreenTitle(title: "Ajustes", subtitle: "Instalación y almacenamiento", systemImage: "gearshape.fill")
                         installSection
                         storageSection
-                        udidSection
-                        communitySection
                         aboutSection
                         legalNote
                     }
@@ -35,7 +33,7 @@ struct SettingsView: View {
                         Text("Usar IP local para instalar")
                             .font(.system(size: 14, weight: .bold, design: .rounded))
                             .foregroundColor(Theme.textPrimary)
-                        Text("El servidor OTA se anuncia con la IP de tu red (Wi‑Fi o datos) en lugar de 127.0.0.1. Actívalo si el instalador no inicia la descarga.")
+                        Text("El servidor OTA se anuncia con la IP de tu red en lugar de 127.0.0.1. Actívalo solo si la instalación no inicia.")
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundColor(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -59,53 +57,19 @@ struct SettingsView: View {
                 Divider().overlay(Theme.stroke)
                 InfoRow(icon: "square.stack.3d.up.fill", title: "IPAs en biblioteca", value: "\(state.apps.count)")
                 Divider().overlay(Theme.stroke)
-                InfoRow(icon: "key.fill", title: "Grupos guardados", value: "\(state.groups.count)")
-                Divider().overlay(Theme.stroke)
-                InfoRow(icon: "iphone.gen3", title: "UDIDs registrados", value: "\(state.devices.count)")
-                Divider().overlay(Theme.stroke)
-                InfoRow(icon: "checkmark.shield.fill", title: "Cubiertos por grupo activo", value: "\(state.coveredDeviceCount)")
+                InfoRow(icon: "key.fill", title: "Certificados guardados", value: "\(state.groups.count)")
                 Button {
                     state.cleanupTemps()
                 } label: {
                     Label("Limpiar archivos temporales", systemImage: "sparkles")
                 }
                 .buttonStyle(SecondaryButtonStyle())
-                Text("Las IPAs se guardan en Documentos/NoxSign y son visibles desde la app Archivos. Los grupos viven en Application Support y las contraseñas en el Keychain.")
+                Text("Las IPAs se guardan en Documentos/NoxSign y son visibles desde la app Archivos. Los certificados viven en Application Support y las contraseñas en el Keychain.")
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundColor(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .card()
-        }
-    }
-
-    private var udidSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "Dispositivos y UDIDs")
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Registra el UDID de este dispositivo con el perfil temporal y sincroniza los UDIDs de tus perfiles .mobileprovision. Los dispositivos se gestionan en la pestaña UDIDs.")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundColor(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    state.syncAllProfiles()
-                } label: {
-                    Label("Sincronizar UDIDs de todos los perfiles", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                Text("Tras usar el registro automático, puedes eliminar el perfil en Ajustes de iOS › General › VPN y gestión de dispositivos.")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundColor(Theme.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .card()
-        }
-    }
-
-    private var communitySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "Comunidad", subtitle: "Únete y comparte")
-            CommunityLinksView()
         }
     }
 
@@ -125,7 +89,7 @@ struct SettingsView: View {
                     }
                     Spacer()
                 }
-                Text("Importa tu certificado y perfil, descarga o importa IPAs, fírmalas con zsign en tu iPhone, instálalas por OTA local y gestiona los UDIDs de tus dispositivos. Todo el proceso ocurre en el dispositivo.")
+                Text("Importa tu certificado y perfil, elige una IPA, fírmala con zsign en tu iPhone e instálala por OTA local. Todo el proceso ocurre en el dispositivo.")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundColor(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

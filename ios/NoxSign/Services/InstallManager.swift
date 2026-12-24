@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 import UIKit
 import Combine
 
@@ -9,6 +10,7 @@ final class InstallManager: ObservableObject {
     @Published var errorMessage: String?
 
     private var server: LocalHTTPServer?
+    private var player: AVAudioPlayer?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     func prepare(item: IPAItem, useLocalIP: Bool) async {
@@ -25,7 +27,7 @@ final class InstallManager: ObservableObject {
                 iconURL: AppPaths.iconURL(item.iconFile),
                 title: item.title,
                 bundleId: item.bundleId,
-                version: item.build.isEmpty ? (item.version.isEmpty ? "1.0" : item.version) : item.build,
+                version: item.version.isEmpty ? (item.build.isEmpty ? "1.0" : item.build) : item.version,
                 useLocalIP: useLocalIP
             )
             server.onEvent = { [weak self] event in
@@ -35,6 +37,7 @@ final class InstallManager: ObservableObject {
             }
             let port = try await server.start()
             self.server = server
+            startKeepAlive()
             self.statusText = "Servidor local listo (puerto \(port))"
             self.session = InstallSession(
                 id: UUID(),
@@ -51,7 +54,7 @@ final class InstallManager: ObservableObject {
 
     func openInstaller() {
         guard let session, let url = URL(string: session.installURL) else { return }
-        beginBackground()
+        startKeepAlive()
         UIApplication.shared.open(url, options: [:]) { [weak self] success in
             guard !success else { return }
             Task { @MainActor in
@@ -62,13 +65,39 @@ final class InstallManager: ObservableObject {
 
     func openInstallPage() {
         guard let session, let url = URL(string: session.installPageURL) else { return }
-        beginBackground()
+        startKeepAlive()
         UIApplication.shared.open(url, options: [:]) { [weak self] success in
             guard !success else { return }
             Task { @MainActor in
                 self?.errorMessage = "No se pudo abrir Safari. Mantén NoxSign abierta e inténtalo de nuevo."
             }
         }
+    }
+
+    // Silent audio keeps the local OTA server alive while iOS downloads the IPA in the background.
+    private func startKeepAlive() {
+        beginBackground()
+        if player?.isPlaying == true { return }
+        do {
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try audioSession.setActive(true)
+            guard let data = InstallManager.silentWAV() else { return }
+            let newPlayer = try AVAudioPlayer(data: data)
+            newPlayer.numberOfLoops = -1
+            newPlayer.volume = 1.0
+            newPlayer.prepareToPlay()
+            newPlayer.play()
+            player = newPlayer
+        } catch {
+            // Audio keep-alive is best effort; the background task still covers the first seconds.
+        }
+    }
+
+    private func stopKeepAlive() {
+        player?.stop()
+        player = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
     private func beginBackground() {
@@ -92,5 +121,43 @@ final class InstallManager: ObservableObject {
         session = nil
         statusText = ""
         endBackground()
+        stopKeepAlive()
+    }
+
+    private static func silentWAV() -> Data? {
+        let sampleRate: UInt32 = 8000
+        let channels: UInt16 = 1
+        let bitsPerSample: UInt16 = 16
+        let numSamples: UInt32 = sampleRate
+        let byteRate = sampleRate * UInt32(channels) * UInt32(bitsPerSample / 8)
+        let blockAlign = channels * (bitsPerSample / 8)
+        let dataSize = numSamples * UInt32(blockAlign)
+        var data = Data()
+        func append(_ text: String) {
+            data.append(Data(text.utf8))
+        }
+        func appendLE32(_ value: UInt32) {
+            var v = value.littleEndian
+            withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+        }
+        func appendLE16(_ value: UInt16) {
+            var v = value.littleEndian
+            withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+        }
+        append("RIFF")
+        appendLE32(36 + dataSize)
+        append("WAVE")
+        append("fmt ")
+        appendLE32(16)
+        appendLE16(1)
+        appendLE16(channels)
+        appendLE32(sampleRate)
+        appendLE32(byteRate)
+        appendLE16(blockAlign)
+        appendLE16(bitsPerSample)
+        append("data")
+        appendLE32(dataSize)
+        data.append(Data(count: Int(dataSize)))
+        return data
     }
 }

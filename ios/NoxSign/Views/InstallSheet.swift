@@ -6,8 +6,6 @@ struct InstallSheet: View {
     @Environment(\.dismiss) private var dismiss
     let session: InstallSession
 
-    @State private var copied = false
-
     var body: some View {
         NavigationStack {
             ZStack {
@@ -15,16 +13,14 @@ struct InstallSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
                         headerCard
-                        stepsCard
-                        serverCard
                         statusCard
                         Button {
                             installer.openInstaller()
                         } label: {
-                            Label("Abrir instalador de iOS", systemImage: "arrow.down.app.fill")
+                            Label("Instalar ahora", systemImage: "arrow.down.app.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle())
-                        Text("Se abrirá el diálogo de iOS «¿Instalar app?». Pulsa Instalar y vuelve a NoxSign. Mantén la app abierta hasta que termine la instalación.")
+                        Text("Se abrirá el diálogo de iOS «¿Instalar app?». Pulsa Instalar y espera; NoxSign mantiene el servidor activo en segundo plano.")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .foregroundColor(Theme.textSecondary)
                             .multilineTextAlignment(.center)
@@ -35,22 +31,13 @@ struct InstallSheet: View {
                             Label("Abrir página de instalación en Safari", systemImage: "safari.fill")
                         }
                         .buttonStyle(SecondaryButtonStyle())
-                        Button {
-                            UIPasteboard.general.string = session.manifestURL
-                            copied = true
-                            Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                                copied = false
-                            }
-                        } label: {
-                            Label(copied ? "Enlace copiado" : "Copiar enlace del manifest", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
+                        stepsCard
+                        serverCard
                         Button {
                             installer.stop()
                             dismiss()
                         } label: {
-                            Label("Detener servidor", systemImage: "stop.circle.fill")
+                            Label("Cerrar y detener servidor", systemImage: "stop.circle.fill")
                         }
                         .buttonStyle(DangerButtonStyle())
                     }
@@ -73,7 +60,7 @@ struct InstallSheet: View {
     private var headerCard: some View {
         VStack(spacing: 12) {
             AppIconView(iconFile: session.item.iconFile, title: session.item.title, size: 82)
-                .shadow(color: Theme.accent.opacity(0.35), radius: 22, x: 0, y: 10)
+                .shadow(color: Color.white.opacity(0.14), radius: 18, x: 0, y: 8)
             Text(session.item.title)
                 .font(.system(size: 21, weight: .heavy, design: .rounded))
                 .foregroundColor(Theme.textPrimary)
@@ -84,51 +71,12 @@ struct InstallSheet: View {
                 .multilineTextAlignment(.center)
             HStack(spacing: 7) {
                 BadgeView(text: "v\(session.item.version.isEmpty ? "1.0" : session.item.version)", color: Theme.accent)
-                BadgeView(text: session.item.sizeText, color: Theme.blue)
+                BadgeView(text: session.item.sizeText, color: Theme.accentAlt)
                 BadgeView(text: "OTA LOCAL", color: Theme.accentAlt)
             }
         }
         .frame(maxWidth: .infinity)
         .card(padding: 18)
-    }
-
-    private var stepsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "Cómo se instala")
-            InstallStep(number: "1", title: "Abrir instalador", detail: "NoxSign levanta un servidor HTTP local con el manifest y la IPA firmada.")
-            InstallStep(number: "2", title: "Confirmar en iOS", detail: "Safari/installd descarga la IPA desde este dispositivo y muestra «Instalar app».")
-            InstallStep(number: "3", title: "Esperar en pantalla", detail: "Mantén NoxSign abierta hasta que el icono de la app aparezca en el inicio.")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    private var serverCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(title: "Servidor local")
-            InfoRow(icon: "network", title: "Dirección", value: "\(session.hostDisplay):\(session.port)", monospaced: true)
-            Divider().overlay(Theme.stroke)
-            Text(session.manifestURL)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundColor(Theme.textMuted)
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-            Text("Página de instalación: \(session.installPageURL)")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundColor(Theme.textMuted)
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-            if session.hostDisplay == "127.0.0.1" {
-                Text("Si iOS no inicia la descarga, prueba «Abrir página de instalación en Safari» o activa «Usar IP local para instalar» en Ajustes.")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundColor(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private var statusCard: some View {
@@ -146,6 +94,39 @@ struct InstallSheet: View {
             Spacer()
         }
         .card(padding: 14)
+    }
+
+    private var stepsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(title: "Cómo se instala")
+            InstallStep(number: "1", title: "Pulsa Instalar ahora", detail: "NoxSign sirve el manifest y la IPA firmada desde este iPhone.")
+            InstallStep(number: "2", title: "Confirma en iOS", detail: "Acepta «Instalar app» cuando aparezca el diálogo del sistema.")
+            InstallStep(number: "3", title: "Espera a que termine", detail: "No fuerces el cierre de NoxSign hasta que aparezca la app en el inicio.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private var serverCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(title: "Servidor local")
+            InfoRow(icon: "network", title: "Dirección", value: "\(session.hostDisplay):\(session.port)", monospaced: true)
+            Divider().overlay(Theme.stroke)
+            Text(session.manifestURL)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundColor(Theme.textMuted)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            if session.hostDisplay == "127.0.0.1" {
+                Text("Si iOS no inicia la descarga, prueba «Abrir página de instalación en Safari» o activa «Usar IP local para instalar» en Ajustes.")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundColor(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 

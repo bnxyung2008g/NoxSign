@@ -2,28 +2,28 @@ import SwiftUI
 
 enum Theme {
     static let bg = Color(hex: "#000000")
-    static let bgElevated = Color(hex: "#07070A")
-    static let card = Color(hex: "#0B0B10")
-    static let cardSoft = Color(hex: "#13131A")
-    static let stroke = Color.white.opacity(0.09)
-    static let accent = Color(hex: "#8B5CF6")
-    static let accentAlt = Color(hex: "#19E3FF")
-    static let blue = Color(hex: "#4D9BFF")
-    static let danger = Color(hex: "#FF4D6D")
+    static let bgElevated = Color(hex: "#070707")
+    static let card = Color(hex: "#0C0C0C")
+    static let cardSoft = Color(hex: "#161616")
+    static let stroke = Color.white.opacity(0.10)
+    static let accent = Color(hex: "#FFFFFF")
+    static let accentAlt = Color(hex: "#B4B4BB")
+    static let blue = Color(hex: "#B4B4BB")
+    static let danger = Color(hex: "#FF5A5F")
     static let warning = Color(hex: "#FFB020")
-    static let success = Color(hex: "#32D583")
+    static let success = Color(hex: "#30D158")
     static let textPrimary = Color.white
-    static let textSecondary = Color(hex: "#9BA0B3")
-    static let textMuted = Color(hex: "#666B7A")
+    static let textSecondary = Color(hex: "#9A9AA2")
+    static let textMuted = Color(hex: "#63636B")
 
     static let gradient = LinearGradient(
-        colors: [accent, accentAlt],
+        colors: [Color(hex: "#333336"), Color(hex: "#19191B")],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
 
     static let heroGradient = LinearGradient(
-        colors: [accent.opacity(0.30), accentAlt.opacity(0.08), card],
+        colors: [Color(hex: "#1B1B1D"), card, card],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -58,29 +58,8 @@ extension Color {
 
 struct AppBackground: View {
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            RadialGradient(
-                colors: [Theme.accent.opacity(0.18), Color.clear],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: 520
-            )
+        Color.black
             .ignoresSafeArea()
-            RadialGradient(
-                colors: [Theme.accentAlt.opacity(0.10), Color.clear],
-                center: .bottomTrailing,
-                startRadius: 0,
-                endRadius: 420
-            )
-            .ignoresSafeArea()
-            LinearGradient(
-                colors: [Color.white.opacity(0.025), Color.clear, Color.black.opacity(0.4)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-        }
     }
 }
 
@@ -91,10 +70,10 @@ struct CardModifier: ViewModifier {
         content
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Theme.card)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(Theme.stroke, lineWidth: 1)
                     )
             )
@@ -113,13 +92,13 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 16, weight: .bold, design: .rounded))
-            .foregroundColor(.white)
+            .foregroundColor(disabled ? Color.black.opacity(0.55) : Color.black)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Theme.gradient)
-                    .opacity(disabled ? 0.35 : (configuration.isPressed ? 0.75 : 1.0))
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.white)
+                    .opacity(disabled ? 0.35 : (configuration.isPressed ? 0.78 : 1.0))
             )
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
@@ -134,10 +113,10 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(Theme.cardSoft)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
                             .stroke(Theme.stroke, lineWidth: 1)
                     )
                     .opacity(configuration.isPressed ? 0.75 : 1.0)
@@ -153,10 +132,10 @@ struct DangerButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(Theme.danger.opacity(0.10))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
                             .stroke(Theme.danger.opacity(0.30), lineWidth: 1)
                     )
                     .opacity(configuration.isPressed ? 0.75 : 1.0)
@@ -170,7 +149,7 @@ struct SmallPillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .bold, design: .rounded))
-            .foregroundColor(.white)
+            .foregroundColor(.black)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(

@@ -165,7 +165,7 @@ struct AppsView: View {
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundColor(Theme.textPrimary)
             Text(state.apps.isEmpty
-                 ? "Importa una IPA desde Archivos, descárgala desde una URL o añade una fuente AltStore."
+                 ? "Importa una IPA desde Archivos o descárgala desde una URL."
                  : "Prueba con otro nombre, bundle ID o filtro.")
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundColor(Theme.textSecondary)

@@ -126,7 +126,11 @@ final class AppState: ObservableObject {
     }
 
     func presentGroupImport(seed: GroupImportSeed? = nil) {
-        groupImportSeed = seed
+        if let seed {
+            groupImportSeed = seed
+        } else {
+            groupImportSeed = GroupImportSeed(p12URL: nil, p12Name: nil, profileURL: nil, profileName: nil)
+        }
     }
 
     func clearGroupImportSeed() {
@@ -348,10 +352,11 @@ final class AppState: ObservableObject {
         saveLibrary()
     }
 
-    func importIPAFile(_ url: URL) async {
+    @discardableResult
+    func importIPAFile(_ url: URL) async -> IPAItem? {
         guard url.pathExtension.lowercased() == "ipa" else {
             showToast("Selecciona un archivo con extensión .ipa", style: .error)
-            return
+            return nil
         }
         let originalName = url.lastPathComponent
         do {
@@ -362,8 +367,10 @@ final class AppState: ObservableObject {
             }.value
             addApp(item)
             showToast("IPA importada: \(item.title)")
+            return item
         } catch {
             showToast("No se pudo importar: \(error.localizedDescription)", style: .error)
+            return nil
         }
     }
 

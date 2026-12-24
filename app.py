@@ -15,7 +15,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import signing
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 
 
 def _env_int(name: str, default: int) -> int:

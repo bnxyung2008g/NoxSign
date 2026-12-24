@@ -566,7 +566,7 @@ struct AddSourceSheet: View {
                     } label: {
                         HStack(spacing: 9) {
                             if isAdding {
-                                ProgressView().tint(.white)
+                                ProgressView().tint(.black)
                                 Text("Comprobando fuente…")
                             } else {
                                 Image(systemName: "plus.circle.fill")

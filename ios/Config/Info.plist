@@ -20,7 +20,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NoxSign usa la red local para servir la IPA firmada al instalador de iOS y para recibir el registro de UDID en este dispositivo.</string>
+	<string>NoxSign usa la red local para servir la IPA firmada al instalador de iOS en este dispositivo.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>itms-services</string>

@@ -32,20 +32,14 @@ struct ContentView: View {
         ZStack {
             TabView(selection: $selectedTab) {
                 HomeView(selectedTab: $selectedTab)
-                    .tabItem { Label("Inicio", systemImage: "house.fill") }
+                    .tabItem { Label("Firmar", systemImage: "signature") }
                     .tag(0)
                 AppsView()
                     .tabItem { Label("Apps", systemImage: "square.stack.3d.up.fill") }
                     .tag(1)
-                GroupsView()
-                    .tabItem { Label("Grupos", systemImage: "key.fill") }
-                    .tag(2)
-                DevicesView()
-                    .tabItem { Label("UDIDs", systemImage: "iphone.gen3") }
-                    .tag(3)
                 SettingsView()
                     .tabItem { Label("Ajustes", systemImage: "gearshape.fill") }
-                    .tag(4)
+                    .tag(2)
             }
             .tint(Theme.accent)
             .sheet(item: $state.groupImportSeed) { seed in

@@ -14,7 +14,7 @@ struct SignSheet: View {
     @State private var version = ""
     @State private var build = ""
     @State private var minVersion = ""
-    @State private var showAdvanced = true
+    @State private var showAdvanced = false
     @State private var dylibURL: URL?
     @State private var dylibDisplayName: String?
     @State private var showDylibPicker = false
@@ -217,7 +217,7 @@ struct SignSheet: View {
                     }
                 }
             } else {
-                Text("Importa un certificado desde la pestaña Grupos para poder firmar.")
+                Text("Importa un certificado desde la pestaña Firmar para poder firmar.")
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundColor(Theme.textSecondary)
             }
@@ -374,7 +374,7 @@ struct SignSheet: View {
             HStack(spacing: 9) {
                 if isSigning {
                     ProgressView()
-                        .tint(.white)
+                        .tint(.black)
                     Text("Firmando…")
                 } else {
                     Image(systemName: "signature")
@@ -404,13 +404,13 @@ struct SignSheet: View {
             VStack(spacing: 18) {
                 ZStack {
                     Circle()
-                        .fill(Theme.gradient)
+                        .fill(Color.white)
                         .frame(width: 82, height: 82)
                     Image(systemName: "checkmark")
                         .font(.system(size: 34, weight: .heavy))
-                        .foregroundColor(.white)
+                        .foregroundColor(.black)
                 }
-                .shadow(color: Theme.success.opacity(0.35), radius: 24, x: 0, y: 8)
+                .shadow(color: Color.white.opacity(0.18), radius: 20, x: 0, y: 8)
                 Text("IPA firmada")
                     .font(.system(size: 24, weight: .heavy, design: .rounded))
                     .foregroundColor(Theme.textPrimary)
