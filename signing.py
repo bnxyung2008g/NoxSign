@@ -312,6 +312,24 @@ def concretize_entitlements(entitlements: dict, bundle_id: str, team_id: str = "
     return result, changed
 
 
+def ensure_embedded_profile(ipa_path: str, profile_data: bytes) -> bool:
+    """Añade embedded.mobileprovision si zsign no lo escribió (perfil comodín)."""
+    with zipfile.ZipFile(ipa_path, "r") as zf:
+        names = zf.namelist()
+        app_dir = next(
+            (n.rsplit("/", 1)[0] for n in names if re.match(r"^Payload/[^/]+\.app/Info\.plist$", n)),
+            None,
+        )
+        if not app_dir:
+            return False
+        target = f"{app_dir}/embedded.mobileprovision"
+        if target in names:
+            return False
+    with zipfile.ZipFile(ipa_path, "a", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(target, profile_data)
+    return True
+
+
 def compatibility_warnings(ipa_info: dict, provision: dict) -> list[str]:
     warnings: list[str] = []
     app_id = provision.get("applicationIdentifier") or ""
@@ -492,6 +510,7 @@ def sign_ipa(
         detail = _sanitize_detail(err or out or "zsign falló", password)
         raise SigningError(f"Fallo al firmar: {detail}")
 
+    ensure_embedded_profile(out_path, profile_data)
     signed_info = read_ipa_info(out_path)
     effective_bundle = clean.get("bundleId") or signed_info.get("bundleId") or ipa_info.get("bundleId") or ""
     ipa_info["signedTitle"] = signed_info.get("title") if not clean.get("bundleName") else clean["bundleName"]

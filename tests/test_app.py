@@ -526,6 +526,16 @@ def test_concretize_explicit_entitlements_unchanged():
     assert concrete == entitlements
 
 
+def test_ensure_embedded_profile_adds_profile_when_missing(tmp_path):
+    ipa = tmp_path / "app.ipa"
+    ipa.write_bytes(make_ipa())
+    profile = make_profile(app_identifier="TEAMID1234.*")
+    assert signing.ensure_embedded_profile(str(ipa), profile) is True
+    with zipfile.ZipFile(ipa) as zf:
+        assert zf.read("Payload/Demo.app/embedded.mobileprovision") == profile
+    assert signing.ensure_embedded_profile(str(ipa), profile) is False
+
+
 def test_sign_wildcard_profile_passes_concrete_entitlements(client, monkeypatch):
     seen = {}
 
