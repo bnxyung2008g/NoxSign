@@ -65,6 +65,33 @@ enum SigningService {
             throw AppError.message("El perfil del grupo «\(group.name)» (\(group.appID)) no coincide con el bundle «\(patched.bundleId)». Cambia el Bundle ID o usa otro grupo activo.")
         }
 
+        var signingEntitlementsPath = entitlementsPath
+        var concreteAppID: String?
+        if !entitlementsPath.isEmpty {
+            if let entData = try? Data(contentsOf: entitlementsURL),
+               let entPlist = try? PropertyListSerialization.propertyList(from: entData, options: [], format: nil) as? [String: Any] {
+                let concretized = concretizeWildcards(entPlist, bundleId: patched.bundleId, teamID: group.teamID)
+                if concretized.changed {
+                    let outURL = work.appendingPathComponent("entitlements.plist")
+                    let outData = try PropertyListSerialization.data(fromPropertyList: concretized.entitlements, format: .xml, options: 0)
+                    try outData.write(to: outURL)
+                    signingEntitlementsPath = outURL.path
+                    concreteAppID = concretized.entitlements["application-identifier"] as? String
+                }
+            }
+        } else if let profileData = try? Data(contentsOf: profileURL),
+                  let parsed = CertificateService.profileEntitlements(data: profileData) {
+            let teamID = parsed.teamID.isEmpty ? group.teamID : parsed.teamID
+            let concretized = concretizeWildcards(parsed.entitlements, bundleId: patched.bundleId, teamID: teamID)
+            if concretized.changed {
+                let outURL = work.appendingPathComponent("entitlements.plist")
+                let outData = try PropertyListSerialization.data(fromPropertyList: concretized.entitlements, format: .xml, options: 0)
+                try outData.write(to: outURL)
+                signingEntitlementsPath = outURL.path
+                concreteAppID = concretized.entitlements["application-identifier"] as? String
+            }
+        }
+
         if let dylib = options.dylibPath {
             progress("Inyectando dylib…")
             let frameworksDir = appDir.appendingPathComponent("Frameworks", isDirectory: true)
@@ -96,7 +123,7 @@ enum SigningService {
             provisionPath: profileURL.path,
             p12Path: p12URL.path,
             p12Password: password,
-            entitlementsPath: entitlementsPath,
+            entitlementsPath: signingEntitlementsPath,
             customIdentifier: options.bundleId.trimmed,
             customName: options.displayName.trimmed,
             customVersion: options.version.trimmed,
@@ -133,7 +160,11 @@ enum SigningService {
 
         var warnings: [String] = []
         if group.isWildcard {
-            warnings.append("El perfil es comodín (\(group.appID)): el App ID se adapta al bundle elegido.")
+            if let concreteAppID {
+                warnings.append("El perfil es comodín (\(group.appID)): se fijó application-identifier en «\(concreteAppID)» para el bundle \(patched.bundleId).")
+            } else {
+                warnings.append("El perfil es comodín (\(group.appID)): el App ID se adapta al bundle elegido.")
+            }
         }
         return SignResult(
             item: item,
@@ -142,5 +173,37 @@ enum SigningService {
             version: patched.version,
             warnings: warnings
         )
+    }
+
+    private static func concretizeWildcards(
+        _ entitlements: [String: Any],
+        bundleId: String,
+        teamID: String
+    ) -> (entitlements: [String: Any], changed: Bool) {
+        var result = entitlements
+        var changed = false
+
+        func concrete(_ value: String) -> String? {
+            guard value.contains("*") else { return nil }
+            changed = true
+            if value == "*" {
+                return teamID.isEmpty ? bundleId : "\(teamID).\(bundleId)"
+            }
+            if value.hasSuffix(".*") {
+                return String(value.dropLast()) + bundleId
+            }
+            guard let index = value.lastIndex(of: "*") else { return nil }
+            return String(value[..<index]) + bundleId + String(value[value.index(after: index)...])
+        }
+
+        for key in ["application-identifier", "com.apple.application-identifier"] {
+            if let value = result[key] as? String, let replaced = concrete(value) {
+                result[key] = replaced
+            }
+        }
+        if let groups = result["keychain-access-groups"] as? [String] {
+            result["keychain-access-groups"] = groups.map { concrete($0) ?? $0 }
+        }
+        return (result, changed)
     }
 }

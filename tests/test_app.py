@@ -496,6 +496,65 @@ def test_compatibility_warnings():
     assert "com.other.app" in warnings[0]
 
 
+def test_concretize_wildcard_entitlements_preserves_keys():
+    entitlements = {
+        "application-identifier": "TEAMID1234.*",
+        "com.apple.application-identifier": "TEAMID1234.*",
+        "keychain-access-groups": ["TEAMID1234.*", "TEAMID1234.shared"],
+        "get-task-allow": True,
+        "aps-environment": "production",
+        "com.apple.developer.siri": True,
+    }
+    concrete, changed = signing.concretize_entitlements(entitlements, "com.apple.mobile.MobileHouseArrest", "TEAMID1234")
+    assert changed is True
+    assert concrete["application-identifier"] == "TEAMID1234.com.apple.mobile.MobileHouseArrest"
+    assert concrete["com.apple.application-identifier"] == "TEAMID1234.com.apple.mobile.MobileHouseArrest"
+    assert concrete["keychain-access-groups"] == [
+        "TEAMID1234.com.apple.mobile.MobileHouseArrest",
+        "TEAMID1234.shared",
+    ]
+    assert concrete["get-task-allow"] is True
+    assert concrete["aps-environment"] == "production"
+    assert concrete["com.apple.developer.siri"] is True
+    assert entitlements["application-identifier"] == "TEAMID1234.*"
+
+
+def test_concretize_explicit_entitlements_unchanged():
+    entitlements = {"application-identifier": "TEAMID1234.com.example.app"}
+    concrete, changed = signing.concretize_entitlements(entitlements, "com.example.app", "TEAMID1234")
+    assert changed is False
+    assert concrete == entitlements
+
+
+def test_sign_wildcard_profile_passes_concrete_entitlements(client, monkeypatch):
+    seen = {}
+
+    def capture_zsign(args, zsign_dir, timeout=None):
+        if "-e" in args:
+            ent_path = args[args.index("-e") + 1]
+            with open(ent_path, "rb") as handle:
+                seen["entitlements"] = plistlib.loads(handle.read())
+            seen["args"] = list(args)
+        out_index = args.index("-o") + 1
+        shutil.copyfile(args[-1], args[out_index])
+        return 0, "signed", ""
+
+    monkeypatch.setattr(signing, "run_zsign", capture_zsign)
+    res = multipart_sign(
+        client,
+        profile=make_profile(app_identifier="TEAMID1234.*"),
+        extra={"bundleId": "com.apple.mobile.MobileHouseArrest"},
+    )
+    assert res.status_code == 200, res.get_data(as_text=True)
+    data = res.get_json()
+    assert data["success"] is True
+    ent = seen["entitlements"]
+    assert ent["application-identifier"] == "TEAMID1234.com.apple.mobile.MobileHouseArrest"
+    assert ent["get-task-allow"] is True
+    assert ent["aps-environment"] == "development"
+    assert any("TEAMID1234.com.apple.mobile.MobileHouseArrest" in w for w in data["warnings"])
+
+
 def test_read_ipa_info_errors(tmp_path):
     missing_payload = tmp_path / "missing.ipa"
     with zipfile.ZipFile(missing_payload, "w") as zf:

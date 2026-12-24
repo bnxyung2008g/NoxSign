@@ -7,6 +7,7 @@ contraseñas: se usan en un directorio temporal que se borra al terminar.
 
 from __future__ import annotations
 
+import copy
 import os
 import plistlib
 import platform
@@ -201,10 +202,10 @@ def inspect_credentials(p12_data: bytes, password: str, profile_data: bytes) -> 
         warnings.append("El perfil no declara application-identifier; algunos servicios de iOS pueden rechazar la app.")
 
     app_id = provision["applicationIdentifier"]
-    if app_id.endswith(".*"):
+    if "*" in app_id:
         warnings.append(
-            "Perfil comodín (*): al firmar puede quedar un application-identifier que no coincide con el bundle. "
-            "Si la app no instala o Shortcuts la rechaza, usa un App ID explícito."
+            "Perfil comodín (*): al firmar se fija application-identifier con el bundle elegido "
+            "(equipo + bundle) para que iOS y Shortcuts reconozcan la app."
         )
 
     return {
@@ -275,6 +276,40 @@ def read_ipa_info(ipa_path: str) -> dict:
                 except Exception:  # noqa: BLE001
                     info["icon"] = None
     return info
+
+
+def concretize_entitlements(entitlements: dict, bundle_id: str, team_id: str = "") -> tuple[dict, bool]:
+    """Fija los comodines del perfil al bundle real, conservando el resto de claves."""
+    result = copy.deepcopy(entitlements)
+    changed = False
+
+    def concrete(value: str) -> str | None:
+        nonlocal changed
+        if "*" not in value:
+            return None
+        changed = True
+        if value == "*":
+            return f"{team_id}.{bundle_id}" if team_id else bundle_id
+        if value.endswith(".*"):
+            return value[:-1] + bundle_id
+        index = value.rfind("*")
+        return value[:index] + bundle_id + value[index + 1:]
+
+    for key in ("application-identifier", "com.apple.application-identifier"):
+        value = result.get(key)
+        if isinstance(value, str):
+            replaced = concrete(value)
+            if replaced is not None:
+                result[key] = replaced
+
+    groups = result.get("keychain-access-groups")
+    if isinstance(groups, list):
+        replaced_groups = []
+        for item in groups:
+            replaced = concrete(item) if isinstance(item, str) else None
+            replaced_groups.append(replaced if replaced is not None else item)
+        result["keychain-access-groups"] = replaced_groups
+    return result, changed
 
 
 def compatibility_warnings(ipa_info: dict, provision: dict) -> list[str]:
@@ -419,11 +454,29 @@ def sign_ipa(
                 raise SigningError(f"El campo {key} no es válido.")
             clean[key] = value
 
+    effective_bundle = clean.get("bundleId") or ipa_info.get("bundleId") or ""
+    concrete_app_id: str | None = None
+    ent_path = ""
+    if effective_bundle:
+        profile_plist = parse_profile(profile_data)
+        raw_ent = profile_plist.get("Entitlements") or {}
+        if isinstance(raw_ent, dict):
+            concrete_ent, changed = concretize_entitlements(
+                raw_ent, effective_bundle, str(inspection["provision"].get("teamId") or "")
+            )
+            if changed:
+                ent_path = os.path.join(work_dir, "entitlements.plist")
+                with open(ent_path, "wb") as handle:
+                    handle.write(plistlib.dumps(concrete_ent, fmt=plistlib.FMT_XML))
+                concrete_app_id = str(concrete_ent.get("application-identifier") or "")
+
     out_path = os.path.join(work_dir, "signed.ipa")
     args = ["-k", p12_path]
     if password:
         args += ["-p", password]
     args += ["-m", profile_path, "-o", out_path]
+    if ent_path:
+        args += ["-e", ent_path]
     if clean.get("bundleId"):
         args += ["-b", clean["bundleId"]]
     if clean.get("bundleName"):
@@ -451,6 +504,10 @@ def sign_ipa(
         ipa_info["icon"] = signed_info["icon"]
 
     warnings = list(inspection.get("warnings") or [])
+    if concrete_app_id:
+        warnings.append(
+            f"Perfil comodín: la firma fijó application-identifier en «{concrete_app_id}» para que coincida con el bundle."
+        )
     warnings += compatibility_warnings({"bundleId": effective_bundle}, inspection["provision"])
     return out_path, ipa_info, warnings
 

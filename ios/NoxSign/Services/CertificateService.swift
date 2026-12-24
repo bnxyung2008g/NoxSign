@@ -191,6 +191,22 @@ enum CertificateService {
         )
     }
 
+    static func profileEntitlements(data: Data) -> (entitlements: [String: Any], teamID: String)? {
+        guard let xml = extractPlist(from: data),
+              let rawPlist = try? PropertyListSerialization.propertyList(from: xml, options: [], format: nil),
+              let plist = rawPlist as? [String: Any] else { return nil }
+        let entitlements = plist["Entitlements"] as? [String: Any] ?? [:]
+        let teamList = plist["TeamIdentifier"] as? [String] ?? []
+        var teamID = teamList.first ?? ""
+        if teamID.isEmpty,
+           let appID = (entitlements["application-identifier"] as? String)
+            ?? (entitlements["com.apple.application-identifier"] as? String),
+           let dot = appID.firstIndex(of: ".") {
+            teamID = String(appID[..<dot])
+        }
+        return (entitlements, teamID)
+    }
+
     static func validateGroup(p12Data: Data, profileData: Data, password: String) throws -> Inspected {
         let cert = try inspectP12(data: p12Data, password: password)
         let profile = try parseProfile(data: profileData)
