@@ -94,8 +94,8 @@ struct DevicesView: View {
                 set: { if !$0 { deviceToDelete = nil } }
             ), titleVisibility: .visible) {
                 Button("Eliminar", role: .destructive) {
-                    if let deviceToDelete {
-                        state.deleteDevice(deviceToDelete)
+                    if let device = deviceToDelete {
+                        state.deleteDevice(device)
                         deviceToDelete = nil
                     }
                 }
