@@ -6,9 +6,9 @@ La versión `1.0.x` de NoxSign (web y app iOS) recibe correcciones de seguridad.
 
 ## Cómo reportar una vulnerabilidad
 
-Si encuentras una vulnerabilidad, **no abras un issue público**. Escríbeme a:
+Si encuentras una vulnerabilidad, **no abras un issue público**. Repórtala en privado por Discord:
 
-**BNXYUNG7** — <jaykonjustin@gmail.com>
+**BNXYUNG7** — <https://discord.gg/projectbnxyung7>
 
 Incluye, si es posible:
 
