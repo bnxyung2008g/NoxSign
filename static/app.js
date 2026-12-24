@@ -7,6 +7,7 @@
     p12: null,
     provision: null,
     ipa: null,
+    dylib: null,
     inspected: false,
     report: null,
     inspecting: false,
@@ -28,11 +29,18 @@
   const inspectReport = $("inspectReport");
   const reportHead = $("reportHead");
   const reportGrid = $("reportGrid");
+  const udidSection = $("udidSection");
+  const udidList = $("udidList");
+  const udidCount = $("udidCount");
   const reportWarnings = $("reportWarnings");
   const reportBlockers = $("reportBlockers");
   const passwordInput = $("passwordInput");
   const togglePassword = $("togglePassword");
   const copyFeedback = $("copyFeedback");
+  const dylibInput = $("dylibInput");
+  const dylibBtn = $("dylibBtn");
+  const dylibName = $("dylibName");
+  const clearDylib = $("clearDylib");
 
   const formatBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -199,6 +207,23 @@
     const blockers = data.blockers || [];
     setAlert(reportWarnings, warnings.length ? warnings.join("\n\n") : "");
     setAlert(reportBlockers, blockers.length ? blockers.join("\n\n") : "");
+    
+    // Show UDIDs if available
+    const devices = prov.devices || [];
+    if (devices.length > 0 && !prov.provisionsAllDevices) {
+      udidSection.hidden = false;
+      udidCount.textContent = `${devices.length} dispositivo${devices.length !== 1 ? 's' : ''}`;
+      udidList.replaceChildren();
+      devices.forEach((udid) => {
+        const item = document.createElement("div");
+        item.className = "udid-item";
+        item.textContent = udid;
+        udidList.appendChild(item);
+      });
+    } else {
+      udidSection.hidden = true;
+    }
+    
     inspectReport.hidden = false;
 
     lockStep2(!data.ready);
@@ -296,6 +321,9 @@
       fd.append("bundleName", $("bundleNameInput").value.trim());
       fd.append("bundleVersion", $("bundleVersionInput").value.trim());
       fd.append("minVersion", $("minVersionInput").value.trim());
+      if (state.dylib) {
+        fd.append("dylib", state.dylib);
+      }
 
       const res = await fetch("/api/sign", { method: "POST", body: fd });
       let data = null;
@@ -439,6 +467,27 @@
 
   inspectBtn.addEventListener("click", analyze);
   signBtn.addEventListener("click", sign);
+  
+  // Dylib handler
+  dylibBtn.addEventListener("click", () => dylibInput.click());
+  dylibInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      state.dylib = file;
+      dylibName.textContent = file.name;
+      clearDylib.hidden = false;
+    } else {
+      state.dylib = null;
+      dylibName.textContent = "Ninguno";
+      clearDylib.hidden = true;
+    }
+  });
+  clearDylib.addEventListener("click", () => {
+    state.dylib = null;
+    dylibInput.value = "";
+    dylibName.textContent = "Ninguno";
+    clearDylib.hidden = true;
+  });
 
   $("copyBtn").addEventListener("click", async () => {
     if (!state.result || !state.result.installUrl) return;
