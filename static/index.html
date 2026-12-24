@@ -198,6 +198,13 @@
         <div class="report" id="inspectReport" hidden aria-live="polite">
           <div class="report-head" id="reportHead"></div>
           <div class="detail-grid" id="reportGrid"></div>
+          <div class="report-section" id="udidSection" hidden>
+            <div class="report-section-header">
+              <h4>Dispositivos UDID</h4>
+              <span class="badge" id="udidCount"></span>
+            </div>
+            <div class="udid-list" id="udidList"></div>
+          </div>
           <div class="alert alert-warn" id="reportWarnings" hidden></div>
           <div class="alert alert-error" id="reportBlockers" hidden></div>
         </div>
@@ -244,6 +251,15 @@
             <div class="field">
               <label for="minVersionInput">iOS mínimo</label>
               <input type="text" id="minVersionInput" maxlength="20" placeholder="Conservar" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="dylibInput">Inyectar dylib</label>
+              <div class="file-input-wrap">
+                <input type="file" id="dylibInput" accept=".dylib" hidden>
+                <button type="button" class="btn btn-secondary" id="dylibBtn">Elegir archivo .dylib</button>
+                <span id="dylibName" class="file-name">Ninguno</span>
+                <button type="button" class="ghost-btn" id="clearDylib" hidden>×</button>
+              </div>
             </div>
           </div>
           <p class="advanced-note">Deja vacío lo que no quieras cambiar. Cambiar el Bundle ID puede romper la instalación o los servicios de la app.</p>
@@ -354,7 +370,7 @@
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <span class="footer-brand">NoxSign</span>
-      <span class="footer-credit">Hecho por <strong>BNXYUNG7</strong></span>
+      <span class="footer-credit">IPA Signer Tool</span>
       <div class="footer-links">
         <a href="https://t.me/projectbnxyung7" target="_blank" rel="noopener noreferrer">Telegram</a>
         <a href="https://discord.gg/projectbnxyung7" target="_blank" rel="noopener noreferrer">Discord</a>

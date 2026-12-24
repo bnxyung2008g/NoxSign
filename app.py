@@ -188,6 +188,7 @@ def api_sign():
             "bundleName": request.form.get("bundleName") or "",
             "bundleVersion": request.form.get("bundleVersion") or "",
             "minVersion": request.form.get("minVersion") or "",
+            "dylibFile": request.files.get("dylib"),
         }
 
         out_path, info, warnings = signing.sign_ipa(
